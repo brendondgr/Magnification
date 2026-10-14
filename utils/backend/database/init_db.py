@@ -45,6 +45,7 @@ def _run_migrations():
     from .migrate_job_pipeline_dates import migrate as migrate_job_pipeline_dates
     from .migrate_clean_bad_compensation import migrate as migrate_clean_bad_compensation
     from .migrate_reset_unlabeled_industry import migrate as migrate_reset_unlabeled_industry
+    from .migrate_analysis_fit_source import migrate as migrate_analysis_fit_source
     migrate_profile_blocklists()
     migrate_profile_llm_instructions()
     migrate_profile_favorites()
@@ -52,6 +53,7 @@ def _run_migrations():
     migrate_job_compensation_checked()
     migrate_job_industry()
     migrate_job_pipeline_dates()
+    migrate_analysis_fit_source()
     # Data repair (must run after the columns above exist).
     migrate_clean_bad_compensation()
     migrate_reset_unlabeled_industry()

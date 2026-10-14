@@ -21,6 +21,7 @@ Primary user: the developer. It is not multi-tenant and is not publicly deployed
 | Recommendation | `fastembed` (bge-small-en-v1.5, CPU) + `rank-bm25` + keyword/skill signals; `pypdf` for résumé parsing |
 | Document generation | In-house agent graphs in `utils/backend/agents/` (no LangGraph) → LaTeX → PDF via `pdflatex` |
 | LLM | Any OpenAI-compatible endpoint (`utils/backend/llm`); `utils/LocalLLM` separately manages an optional bundled llama-server |
+| Fit engine | Default: a local **decision model** (vLLM-SR d3-mini GGUF) on an app-managed `llama-server` (llama.cpp b11602+, `POST /v1/systemone`) in `utils/backend/decision/`; the LLM is the switchable alternative and the fallback |
 | Logging | `loguru`, wrapped by `LoggerWrapper` |
 
 ## Architecture
@@ -74,8 +75,8 @@ See `docs/architecture.md` (web layer), `docs/routes.md` (route map), `docs/api-
 
 ## Status
 
-The application is feature-complete for daily use: scraping, hybrid ranking with an optional LLM fit
-verdict, profile building and blocklists, saved-jobs and tracker workflows, cover-letter and résumé
+The application is feature-complete for daily use: scraping, hybrid ranking with a fit
+verdict from a local decision model (default) or the LLM, profile building and blocklists, saved-jobs and tracker workflows, cover-letter and résumé
 generation with LaTeX/PDF output, and an LLM-gated daily scrape under systemd.
 
 What is not done, in `docs/checklist.md`: the `web/` migration and React rebuild, `ruff`, browser

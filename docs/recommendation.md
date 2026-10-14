@@ -1,7 +1,29 @@
 # Recommendation System — Magnification
 
-A hybrid **RAG + LLM** recommender that scores each scraped job against the active
+A hybrid **RAG + fit-verdict** recommender that scores each scraped job against the active
 [profile](profile.md) and surfaces a per-job **match score** with a breakdown.
+
+## Fit engine (decision model by default)
+
+The per-job fit verdict (the `llm` signal) comes from one of two engines, picked by
+`runtime_config.fit_engine` (**Options → Runtime → Fit engine**):
+
+| Engine | What it is | Verdict |
+| --- | --- | --- |
+| **`decision`** (default) | A local decision model (vLLM-SR **d3-mini** GGUF) on a dedicated, app-managed `llama-server` (`utils/backend/decision/`, llama.cpp b11602+). | One `noul` question through `POST /v1/systemone`: "Should the candidate apply to this job?" → `llm_score = P(yes) × 100`, rationale `"Decision model (…): 87% likely worth applying."` No text is generated, so nothing can fail to parse. |
+| **`llm`** | The OpenAI-compatible endpoint (Options → LLM Endpoint). | JSON `{score 0-100, rationale}` with 2-3 sentences of prose. |
+
+- **Fallback.** With `fit_fallback` on (the default), every job the active engine fails on
+  (server down, endpoint disabled or 503, bad response) is scored by the other engine in the same
+  run.
+- **`job_analyses.fit_source`** records which engine produced each verdict (`decision` / `llm`;
+  NULL = a legacy LLM verdict). Gap-fill counts a verdict as present only when its source
+  matches the active engine, so after a switch (or a fallback) the next Analyze Matches re-fills
+  those jobs with the active engine instead of mixing the two scales.
+- **Why the decision model is the default:** on known-answer counterfactual pairs it ordered
+  100% correctly (the LLM got 96%), it never fails to parse, and its probability spreads jobs
+  out instead of clustering them in the 80s. About 1.5 s per job on the GPU. Benchmarks are in
+  `docs/plans/decision-models.md`. The server lifecycle is described in `docs/workflow.md`.
 
 ## Signals (hybrid score)
 
@@ -13,7 +35,7 @@ Computed per job by `utils/backend/recommend/ranker.py` and combined into `rag_s
 | **bm25** | `bm25.BM25Index` over the job corpus | Lexical overlap of the profile query vs descriptions, normalized 0..1. |
 | **keyword** | `ranker.keyword_group_score` | Fraction of the profile's keyword groups satisfied — **AND across groups, OR within**, and **scope-aware**: each group's `scopes` (⊆ title/description) picks where its terms are matched. Groups also act as a **hard filter** at scrape time (see `docs/profile.md`). |
 | **skill** | `skills.match_profile_skills` | Fraction of the job's extracted skills the profile covers. |
-| **llm** | `service._llm_rerank` verdict | The LLM's 0-100 fit score (÷100), computed for **every analyzed job** by default (see Flow). Coverage is dialed by the single `llm_fraction` knob (default `1.0` = all; `<1.0` keeps the top `ceil(fraction × N)` by semantic+bm25). Absent when offline or outside that coverage share. |
+| **llm** | `service._fit_rerank` verdict (decision model or LLM) | The fit engine's 0-100 score (÷100), computed for **every analyzed job** by default (see Flow). Coverage is dialed by the single `llm_fraction` knob (default `1.0` = all; `<1.0` keeps the top `ceil(fraction × N)` by semantic+bm25). Absent when offline or outside that coverage share. |
 
 Weights are configurable in **Options → Runtime** (`runtime_config.weights`) as sliders that
 must total exactly **1.00**; default `semantic 0.30 / bm25 0.15 / keyword 0.10 / skill 0.05 /
@@ -33,7 +55,8 @@ cheap `rescore` (see Flow) so the displayed match percentages update immediately
 | `compensation.py` | The **pure** enrichment layer: the combined prompt, the candidate predicates, `clean_compensation` (the single pay-string normalizer — rejects `nan`-poisoned and digit-less values), and the fixed `INDUSTRIES` taxonomy + `normalize_industry` (synonyms → canonical, unknown → "Other") that is the source of truth for the card's per-industry color. `extract_enrichment_llm` pulls **compensation + industry** from the description in one `chat_many` pass per job. Compensation returns None when no pay is stated (never fabricates). |
 | `enrichment.py` | The **shared orchestration** around it — `enrich_jobs(jobs, runtime, force, on_progress)` is the one place that gates on `enable_llm_compensation` / `enable_llm_industry` + an enabled endpoint, selects candidates, calls the extractor, and persists. Called by **both** the scrape pipeline (before analysis) and `analyze_jobs`, so "Find Jobs" and "Analyze Matches" run identical extraction rather than two implementations. |
 | `ranker.py` | pure hybrid scoring (no I/O) — unit-tested with fake vectors. |
-| `service.py` | orchestration: embed-on-retrieve (reuse stored vectors), skill extraction, scoring, persist `JobAnalysis`; builds the ranked report. |
+| `service.py` | orchestration: embed-on-retrieve (reuse stored vectors), skill extraction, scoring, the fit-engine dispatch + fallback (`_fit_rerank`), persist `JobAnalysis`; builds the ranked report. |
+| `decision_rerank.py` | Decision-engine verdicts: builds the state from profile + job, asks the decision server, writes `llm_score` / `llm_rationale` / `fit_source="decision"`. |
 | `runtime_config.py` | parallelism + toggles + weights (`config/runtime_config.json`). |
 | `profile_builder.py` | résumé → profile (see [profile.md](profile.md)). |
 
@@ -55,17 +78,18 @@ Scrape completes → scraping_service (if runtime.enable_analysis and an active 
         → extract skills — reuse each job's stored extracted_skills; only (re)extract
           jobs that lack them (gazetteer, or LLM batch if enabled)   [reuse, like embeddings]
         → ranker.rank_batch → semantic/bm25/keyword/skill scores
-        → seed any existing stored LLM verdict onto the fresh analysis  [preserve]
+        → seed any existing stored fit verdict (+ its fit_source) onto the fresh analysis  [preserve]
         → pick the coverage set over ALL analyzed jobs: top ceil(`llm_fraction` × N) by
           semantic+bm25 (default 1.0 = every job; <1.0 = that top share) — the slider is the
-          single coverage control; THEN gap-fill — issue an LLM fit verdict only for jobs in
-          the coverage set that don't already have one (2-3 sentences, weighs what the company
-          wants) → fold `llm` into rag_score (renormalized when absent). So 100% guarantees
+          single coverage control; THEN gap-fill — issue a fit verdict with the active engine
+          (decision model by default, else the LLM) only for jobs in the coverage set without a
+          verdict from that engine; jobs it fails on fall back to the other engine
+          → fold `llm` into rag_score (renormalized when absent). So 100% guarantees
           every job ends up with a verdict while repeat runs stay cheap; 50% = the top 50% of
           all jobs. Applies to manual searches and the daily bot (shared workflow).
         → save_job_analysis per job (JobAnalysis table)
 
-Manual: POST /api/recommend/analyze  ("Analyze Matches" — gap-fills LLM fit + compensation for
+Manual: POST /api/recommend/analyze  ("Analyze Matches" — gap-fills fit verdicts + compensation for
         non-ignored jobs; pass reanalyze_all=true to re-score every job, e.g. after a profile edit)
 Rescore: POST /api/recommend/rescore ("cheap refresh" — recompute sub-scores + rag_score from the
         STORED embedding/extracted_skills + current weights, preserving the stored LLM verdict; no

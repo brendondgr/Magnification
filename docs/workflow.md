@@ -51,6 +51,26 @@ empty response is retried once. Tune it in **Options → LLM Endpoint → "Think
 budget."** See `docs/plans/thinking-token-budget.md` (supersedes the earlier `disable_thinking`
 mechanism in `docs/plans/llm-fit-reasoning-exhaustion.md`).
 
+### Decision-model fit engine (llama.cpp)
+
+Job-fit verdicts default to a local **decision model** (vLLM-SR's d3-mini GGUF), which llama.cpp
+serves through `POST /v1/systemone`. That endpoint and `vllm-d3` support need **llama.cpp build
+b11602 or newer**. Older builds either refuse the model or reject it as "not a decision model".
+
+- The app launches its own `llama-server` on first use (default `127.0.0.1:13375`). It reuses a
+  decision server already on that port, stops it after `idle_shutdown_min` (default 15) without
+  use, and stops it when the app exits. Server output goes to `logs/decision-server.log`.
+- Configure it in **Options → Decision Model** or `config/decision_config.json` (gitignored):
+  `model_path` (the GGUF), `server_binary` (blank = `$MAGNIFICATION_LLAMA_SERVER`, then
+  `llama-server` on `PATH`), `device` (`gpu`/`cpu`), and `base_url` to use an externally run
+  server instead.
+- Get a build from the llama.cpp GitHub releases (`llama-<build>-bin-ubuntu-vulkan-x64.tar.gz`,
+  or the ROCm/CUDA variant) and the model from `ggml-org/vllm-d3-mini-GGUF`
+  (`vllm-d3-mini-Q4_K_M.gguf`, 3.7 GB). Measured on a Strix Halo GPU: about 1.5 s per job, and
+  parallel slots do not help (prompt processing is compute-bound). CPU-only is 9-10× slower.
+- Switch engines in **Options → Runtime → Fit engine**. With fallback on, jobs the active engine
+  fails on are scored by the other one. See `docs/recommendation.md`.
+
 ## Commands
 
 | Task | Command |

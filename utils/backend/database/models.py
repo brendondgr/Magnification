@@ -218,6 +218,7 @@ class JobAnalysis(Base):
         skill_match: JSON {matched:[...], missing:[...]}
         llm_score: optional LLM verdict (0..100)
         llm_rationale: optional LLM explanation
+        fit_source: which engine produced llm_score — "decision" or "llm" (NULL = legacy LLM)
         analyzed_at: last analysis timestamp
     """
     __tablename__ = 'job_analyses'
@@ -241,6 +242,7 @@ class JobAnalysis(Base):
 
     llm_score = Column(Float, nullable=True)
     llm_rationale = Column(Text, nullable=True)
+    fit_source = Column(String(16), nullable=True)
 
     analyzed_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

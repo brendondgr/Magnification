@@ -1019,7 +1019,7 @@
         </div>
         <div style="flex:1;min-width:0">
           <h2 style="margin:0;font:600 var(--step-h2)/1.15 var(--font-head)">Options</h2>
-          <div style="margin-top:4px;font:400 12px/1 var(--font-body);color:var(--muted)">LLM endpoint &amp; recommendation runtime</div>
+          <div style="margin-top:4px;font:400 12px/1 var(--font-body);color:var(--muted)">Decision model, LLM endpoint &amp; recommendation runtime</div>
         </div>
         <button onclick="{{ closeOptions }}" style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;background:transparent;border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)" style-hover="background:var(--surface2)" style-active="transform:scale(.9)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
@@ -1027,6 +1027,7 @@
       </div>
 
       <div style="display:flex;gap:6px;padding:14px 26px 0">
+        <button onclick="{{ setOptTabDecision }}" style="{{ optDecisionTabStyle }}" style-hover="background:var(--surface2);color:var(--text)">Decision Model</button>
         <button onclick="{{ setOptTabLlm }}" style="{{ optLlmTabStyle }}" style-hover="background:var(--surface2);color:var(--text)">LLM Endpoint</button>
         <button onclick="{{ setOptTabRuntime }}" style="{{ optRtTabStyle }}" style-hover="background:var(--surface2);color:var(--text)">Runtime</button>
       </div>
@@ -1035,6 +1036,58 @@
         <sc-if value="{{ optSkeleton }}" hint-placeholder-val="">
           <div aria-busy="true" aria-label="Loading options">{{ skeletonPanelFields }}</div>
         </sc-if>
+        <!-- DECISION MODEL TAB -->
+        <sc-if value="{{ optTabDecision }}" hint-placeholder-val="">
+          <div role="status" aria-live="polite" style="display:flex;align-items:flex-start;gap:11px;padding:13px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:var(--r-sm)">
+            <span aria-hidden="true" style="{{ decStatusDot }}"></span>
+            <div style="min-width:0"><div style="font:600 13px/1.3 var(--font-body);color:var(--text)">{{ decStatusTitle }}</div><div style="margin-top:4px;font:400 12px/1.4 var(--font-body);color:var(--muted);overflow-wrap:anywhere">{{ decStatusDetail }}</div></div>
+          </div>
+          <p style="margin:0;font:400 12px/1.5 var(--font-body);color:var(--muted)">The default fit engine: a local decision model (e.g. <b style="color:var(--text)">d3-mini</b>) answers "should the candidate apply?" with a probability. The app starts its own <code>llama-server</code> on first use and stops it when idle. Needs llama.cpp build <b style="color:var(--text)">b11602</b> or newer.</p>
+          <div>
+            <label for="dec-model" style="display:block;font:600 12px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Model file (GGUF)</label>
+            <input id="dec-model" value="{{ decModelPath }}" oninput="{{ onDecModelPath }}" placeholder="/path/to/vllm-d3-mini-Q4_K_M.gguf" style="width:100%;height:42px;padding:0 12px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);font:400 14px/1 var(--font-mono);outline:none;transition:border-color var(--dur-fast) var(--ease-soft),box-shadow var(--dur-fast) var(--ease-soft)" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)">
+          </div>
+          <div>
+            <label for="dec-binary" style="display:block;font:600 12px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">llama-server binary</label>
+            <input id="dec-binary" value="{{ decBinary }}" oninput="{{ onDecBinary }}" placeholder="blank = llama-server on PATH" style="width:100%;height:42px;padding:0 12px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);font:400 14px/1 var(--font-mono);outline:none;transition:border-color var(--dur-fast) var(--ease-soft),box-shadow var(--dur-fast) var(--ease-soft)" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)">
+          </div>
+          <div>
+            <label for="dec-url" style="display:block;font:600 12px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">External server URL — optional</label>
+            <input id="dec-url" type="url" value="{{ decBaseUrl }}" oninput="{{ onDecBaseUrl }}" placeholder="blank = the app runs its own server" style="width:100%;height:42px;padding:0 12px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);font:400 14px/1 var(--font-mono);outline:none;transition:border-color var(--dur-fast) var(--ease-soft),box-shadow var(--dur-fast) var(--ease-soft)" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)">
+          </div>
+          <div>
+            <div style="display:block;font:600 12px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px" id="dec-device-label">Device</div>
+            <div role="group" aria-labelledby="dec-device-label" style="display:flex;gap:6px">
+              <button onclick="{{ setDecGpu }}" aria-pressed="{{ decGpuPressed }}" style="{{ decGpuStyle }}" style-hover="background:var(--surface2);color:var(--text)">GPU</button>
+              <button onclick="{{ setDecCpu }}" aria-pressed="{{ decCpuPressed }}" style="{{ decCpuStyle }}" style-hover="background:var(--surface2);color:var(--text)">CPU (≈10× slower)</button>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+            <div>
+              <label for="dec-port" style="display:block;font:600 12px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Port</label>
+              <input id="dec-port" type="number" min="1" max="65535" value="{{ decPort }}" oninput="{{ onDecPort }}" style="width:100%;height:42px;padding:0 12px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);font:400 14px/1 var(--font-mono);outline:none;transition:border-color var(--dur-fast) var(--ease-soft),box-shadow var(--dur-fast) var(--ease-soft)" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)">
+            </div>
+            <div>
+              <label for="dec-idle" style="display:block;font:600 12px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Idle stop (min)</label>
+              <input id="dec-idle" type="number" min="0" value="{{ decIdle }}" oninput="{{ onDecIdle }}" style="width:100%;height:42px;padding:0 12px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);font:400 14px/1 var(--font-mono);outline:none;transition:border-color var(--dur-fast) var(--ease-soft),box-shadow var(--dur-fast) var(--ease-soft)" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)">
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <button onclick="{{ testDecision }}" aria-busy="{{ decTestBusyAttr }}" style="display:flex;align-items:center;justify-content:center;gap:7px;min-width:120px;padding:0 16px;height:44px;background:transparent;border:var(--bw) solid var(--border2);border-radius:var(--r-sm);color:var(--text);font:600 13px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft)" style-hover="background:var(--surface2);border-color:var(--border)">
+              <sc-if value="{{ decTestBusy }}" hint-placeholder-val=""><span class="jf-spin" aria-hidden="true" style="display:inline-block;width:14px;height:14px;border-radius:99px;border:2px solid color-mix(in srgb,currentColor 28%,transparent);border-top-color:currentColor"></span></sc-if>
+              {{ decTestLabel }}
+            </button>
+            <button onclick="{{ toggleDecisionServer }}" aria-busy="{{ decPowerBusyAttr }}" style="display:flex;align-items:center;justify-content:center;gap:7px;min-width:120px;padding:0 16px;height:44px;background:transparent;border:var(--bw) solid var(--border2);border-radius:var(--r-sm);color:var(--text);font:600 13px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft)" style-hover="background:var(--surface2);border-color:var(--border)">
+              <sc-if value="{{ decPowerBusy }}" hint-placeholder-val=""><span class="jf-spin" aria-hidden="true" style="display:inline-block;width:14px;height:14px;border-radius:99px;border:2px solid color-mix(in srgb,currentColor 28%,transparent);border-top-color:currentColor"></span></sc-if>
+              {{ decPowerLabel }}
+            </button>
+            <button onclick="{{ saveDecisionOptions }}" style="flex:1;min-width:140px;display:flex;align-items:center;justify-content:center;gap:7px;height:44px;background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--r-sm);font:600 14px/1 var(--font-body);cursor:pointer;transition:transform var(--dur-fast) var(--ease-soft),filter var(--dur-fast) var(--ease-soft)" style-hover="transform:translateY(-1px);filter:brightness(1.06)" style-active="transform:translateY(0);filter:brightness(.97)">Save Decision Model</button>
+          </div>
+          <sc-if value="{{ decTestText }}" hint-placeholder-val="">
+            <div role="status" style="font:500 13px/1.4 var(--font-body);color:{{ decTestColor }}">{{ decTestText }}</div>
+          </sc-if>
+        </sc-if>
+
         <!-- LLM TAB -->
         <sc-if value="{{ optTabLlm }}" hint-placeholder-val="{{ true }}">
           <button onclick="{{ toggleLlmEnabled }}" style="{{ llmEnabledRow }}" style-hover="border-color:var(--accent)">
@@ -1084,13 +1137,23 @@
 
         <!-- RUNTIME TAB -->
         <sc-if value="{{ optTabRuntime }}" hint-placeholder-val="">
+          <div style="font:600 11px/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)" id="fit-engine-label">Fit engine</div>
+          <div style="font:400 11px/1.4 var(--font-body);color:var(--muted);margin:-4px 0 2px">Who decides each job's personal fit score. The <b style="color:var(--text)">decision model</b> runs locally (Options → Decision Model); the <b style="color:var(--text)">LLM</b> writes a prose rationale but needs the endpoint.</div>
+          <div role="group" aria-labelledby="fit-engine-label" style="display:flex;gap:6px">
+            <button onclick="{{ setFitDecision }}" aria-pressed="{{ fitDecisionPressed }}" style="{{ fitDecisionStyle }}" style-hover="background:var(--surface2);color:var(--text)">Decision model</button>
+            <button onclick="{{ setFitLlm }}" aria-pressed="{{ fitLlmPressed }}" style="{{ fitLlmStyle }}" style-hover="background:var(--surface2);color:var(--text)">LLM</button>
+          </div>
+          <button onclick="{{ toggleRtFallback }}" style="{{ rtFallbackRow }}" style-hover="border-color:var(--accent)">
+            <span style="{{ rtFallbackChk }}"><sc-if value="{{ rtFitFallback }}" hint-placeholder-val=""><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>
+            <div><div style="font:600 13px/1 var(--font-body);color:var(--text)">Fall back to the other engine</div><div style="margin-top:4px;font:400 12px/1.3 var(--font-body);color:var(--muted)">Jobs the active engine can't score (server down, endpoint unreachable) are scored by the other one</div></div>
+          </button>
           <button onclick="{{ toggleRtAnalysis }}" style="{{ rtAnalysisRow }}" style-hover="border-color:var(--accent)">
             <span style="{{ rtAnalysisChk }}"><sc-if value="{{ rtEnableAnalysis }}" hint-placeholder-val=""><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>
             <div><div style="font:600 13px/1 var(--font-body);color:var(--text)">Analyze on scrape</div><div style="margin-top:4px;font:400 12px/1.3 var(--font-body);color:var(--muted)">Embed + score new jobs against the active profile</div></div>
           </button>
           <button onclick="{{ toggleRtRerank }}" style="{{ rtRerankRow }}" style-hover="border-color:var(--accent)">
             <span style="{{ rtRerankChk }}"><sc-if value="{{ rtEnableRerank }}" hint-placeholder-val=""><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>
-            <div><div style="font:600 13px/1 var(--font-body);color:var(--text)">LLM re-rank</div><div style="margin-top:4px;font:400 12px/1.3 var(--font-body);color:var(--muted)">Add an LLM verdict + rationale to analyzed jobs (LLM coverage dials the share; LLM top-N caps the count)</div></div>
+            <div><div style="font:600 13px/1 var(--font-body);color:var(--text)">Fit verdict</div><div style="margin-top:4px;font:400 12px/1.3 var(--font-body);color:var(--muted)">Add the fit engine's score to analyzed jobs (Fit coverage dials the share)</div></div>
           </button>
           <button onclick="{{ toggleRtLlmSkills }}" style="{{ rtLlmSkillsRow }}" style-hover="border-color:var(--accent)">
             <span style="{{ rtLlmSkillsChk }}"><sc-if value="{{ rtEnableLlmSkills }}" hint-placeholder-val=""><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>
@@ -1112,11 +1175,11 @@
             <div><label style="display:block;font:600 11px/1 var(--font-mono);color:var(--muted);margin-bottom:7px">LLM workers</label><input type="number" min="1" value="{{ rtLlmWorkers }}" oninput="{{ onRtLlmWorkers }}" style="width:100%;height:40px;padding:0 12px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);font:400 14px/1 var(--font-body);outline:none;transition:border-color var(--dur-fast) var(--ease-soft),box-shadow var(--dur-fast) var(--ease-soft)" style-focus="border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)"></div>
           </div>
 
-          <div style="font:600 11px/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:4px">LLM coverage</div>
-          <div style="font:400 11px/1.4 var(--font-body);color:var(--muted);margin:-4px 0 2px">Share of each search's final jobs sent to the LLM for a personalized fit — applies to <b style="color:var(--text)">manual searches and the daily bot</b> alike. <b style="color:var(--text)">100% = every job</b>.</div>
+          <div style="font:600 11px/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:4px">Fit coverage</div>
+          <div style="font:400 11px/1.4 var(--font-body);color:var(--muted);margin:-4px 0 2px">Share of each search's final jobs given a personalized fit score — applies to <b style="color:var(--text)">manual searches and the daily bot</b> alike. <b style="color:var(--text)">100% = every job</b>.</div>
           <div>
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-              <span style="font:600 12px/1 var(--font-body);color:var(--text)">Jobs through the LLM</span>
+              <span style="font:600 12px/1 var(--font-body);color:var(--text)">Jobs given a fit score</span>
               <span style="font:700 12px/1 var(--font-mono);color:var(--accent-text)">{{ rtLlmFractionPct }}</span>
             </div>
             <input type="range" min="0" max="1" step="0.05" value="{{ rtLlmFraction }}" oninput="{{ onRtLlmFraction }}" style="{{ rangeStyle }}" style-hover="filter:brightness(1.1)">
@@ -1126,7 +1189,7 @@
             <span style="font:600 11px/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)">Score weights</span>
             <span style="font:700 12px/1 var(--font-mono);color:{{ wTotalColor }}">Total {{ wTotalLabel }}</span>
           </div>
-          <div style="font:400 11px/1.4 var(--font-body);color:var(--muted);margin:-4px 0 2px">Must sum to exactly <b style="color:var(--text)">1.00</b>. The LLM share is renormalized out for jobs with no LLM verdict.</div>
+          <div style="font:400 11px/1.4 var(--font-body);color:var(--muted);margin:-4px 0 2px">Must sum to exactly <b style="color:var(--text)">1.00</b>. The fit share is renormalized out for jobs with no fit verdict.</div>
           <div style="display:flex;flex-direction:column;gap:13px">
             <sc-for list="{{ weightSliders }}" as="wt" hint-placeholder-count="5">
               <div>
@@ -1879,9 +1942,11 @@ class Component extends DCLogic {
            refine:{cover_letter:'', resume:''},
            feed:{cover_letter:[], resume:[]}, pdf:{cover_letter:{}, resume:{}}},
       // ---- Options panel ----
-      optionsOpen:false, optionsTab:'llm', optBusy:false, optStatus:'', llmTest:null,
+      optionsOpen:false, optionsTab:'decision', optBusy:false, optStatus:'', llmTest:null,
+      decision:{model_path:'',server_binary:'',base_url:'',host:'127.0.0.1',port:13375,device:'gpu',ctx:16384,ubatch:8192,parallel:1,threads:0,env:{},idle_shutdown_min:15,startup_timeout:120,request_timeout:300},
+      decisionStatus:null, decisionTest:null, decisionBusy:'',
       llm:{enabled:false,base_url:'http://127.0.0.1:8080/v1',api_key:'',model:'',temperature:0.2,max_tokens:1024,timeout:60,thinking_token_budget:1024},
-      runtime:{enable_analysis:true,enable_llm_rerank:true,enable_llm_skills:false,enable_llm_compensation:true,enable_llm_industry:true,embed_workers:4,embed_batch_size:32,linkedin_workers:1,linkedin_delay:0.5,llm_workers:4,llm_fraction:1.0,weights:{semantic:0.30,bm25:0.15,keyword:0.10,skill:0.05,llm:0.40}},
+      runtime:{enable_analysis:true,enable_llm_rerank:true,enable_llm_skills:false,enable_llm_compensation:true,enable_llm_industry:true,embed_workers:4,embed_batch_size:32,linkedin_workers:1,linkedin_delay:0.5,llm_workers:4,llm_fraction:1.0,fit_engine:'decision',fit_fallback:true,weights:{semantic:0.30,bm25:0.15,keyword:0.10,skill:0.05,llm:0.40}},
       jobs:[],
       // ---- Loading ladder for the job feed (docs/frontend-polish-spec.md §3) ----
       // jobsState is the real state machine: loading -> ready | error.
@@ -2170,9 +2235,9 @@ class Component extends DCLogic {
       {label:'BM25',pct:pct(an.bm25_score),bar:'height:6px;border-radius:99px;background:var(--c-applied);width:'+pct(an.bm25_score)+'%'},
       {label:'Skills',pct:pct(an.skill_score),bar:'height:6px;border-radius:99px;background:var(--c-offer);width:'+pct(an.skill_score)+'%'},
     ];
-    // llm_score is stored 0-100; show it as its own bar when the LLM weighed in.
+    // llm_score is stored 0-100; show it as its own bar, labelled by the engine that produced it.
     if(an.llm_score!=null){ const lp=Math.round(an.llm_score);
-      bars.push({label:'LLM fit',pct:lp,bar:'height:6px;border-radius:99px;background:var(--c-interview);width:'+lp+'%'}); }
+      bars.push({label:(an.fit_source==='decision'?'Decision fit':'LLM fit'),pct:lp,bar:'height:6px;border-radius:99px;background:var(--c-interview);width:'+lp+'%'}); }
     return {
       scoreBars:bars,
       llmRationale:an.llm_rationale||'', hasLlmRationale:!!an.llm_rationale,
@@ -3022,10 +3087,10 @@ class Component extends DCLogic {
     this.setState({optLoading:true});
     this._gate('optSkeleton');
     try{
-      const [lr,rr]=await Promise.all([fetch('/api/options/llm'),fetch('/api/options/runtime')]);
-      const llm=await lr.json(); const runtime=await rr.json();
+      const [lr,rr,dr,ds]=await Promise.all([fetch('/api/options/llm'),fetch('/api/options/runtime'),fetch('/api/options/decision'),fetch('/api/options/decision/status')]);
+      const llm=await lr.json(); const runtime=await rr.json(); const decision=await dr.json(); const decisionStatus=await ds.json();
       this._ungate('optSkeleton');
-      this.setState({optLoading:false, llm:Object.assign({},this.state.llm,llm),runtime:Object.assign({},this.state.runtime,runtime,{weights:Object.assign({},this.state.runtime.weights,runtime.weights||{})})});
+      this.setState({optLoading:false, llm:Object.assign({},this.state.llm,llm), decision:Object.assign({},this.state.decision,decision), decisionStatus,runtime:Object.assign({},this.state.runtime,runtime,{weights:Object.assign({},this.state.runtime.weights,runtime.weights||{})})});
     }catch(e){
       console.error('options load failed', e);
       this._ungate('optSkeleton');
@@ -3034,6 +3099,31 @@ class Component extends DCLogic {
   }
   llmSet(patch){ this.setState(st=>({llm:Object.assign({},st.llm,patch)})); }
   rtSet(patch){ this.setState(st=>({runtime:Object.assign({},st.runtime,patch)})); }
+  decSet(patch){ this.setState(st=>({decision:Object.assign({},st.decision,patch)})); }
+  // Decision-model server actions. Start/Test can block while the model loads (tens of seconds).
+  decisionCall(kind,url,body){
+    this.setState({decisionBusy:kind,decisionTest:kind==='test'?null:this.state.decisionTest});
+    return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})
+      .then(r=>r.json()).then(d=>{ this.setState({decisionBusy:''}); if(d.status) this.setState({decisionStatus:d.status}); return d; })
+      .catch(e=>{ console.error(e); this.setState({decisionBusy:''}); return {ok:false,error:String(e)}; });
+  }
+  saveDecisionOptions(){
+    this.decisionCall('save','/api/options/decision',this.state.decision).then(d=>{
+      if(d.success){ this.setState({decision:Object.assign({},this.state.decision,d.config),optStatus:'Decision model saved.'}); this.showToast('Decision model saved'); }
+      else this.showToast('Could not save decision model settings');
+      this.refreshDecisionStatus();
+    });
+  }
+  testDecision(){
+    this.setState({optStatus:'Testing the decision model — the first run loads the model…'});
+    this.decisionCall('test','/api/options/decision/test',this.state.decision).then(d=>{ this.setState({decisionTest:d,optStatus:''}); this.refreshDecisionStatus(); });
+  }
+  toggleDecisionServer(){
+    const st=this.state.decisionStatus||{};
+    if(st.running&&st.owned){ this.decisionCall('stop','/api/options/decision/stop').then(()=>this.showToast('Decision server stopped')); return; }
+    this.decisionCall('start','/api/options/decision/start').then(d=>{ this.showToast(d.ok?'Decision server running':('Could not start: '+(d.error||'unknown'))); });
+  }
+  refreshDecisionStatus(){ fetch('/api/options/decision/status').then(r=>r.json()).then(d=>this.setState({decisionStatus:d})).catch(()=>{}); }
   rtWeightSet(key,val){ this.setState(st=>({runtime:Object.assign({},st.runtime,{weights:Object.assign({},st.runtime.weights,{[key]:val})})})); }
   saveLlmOptions(){
     this.setState({optBusy:true});
@@ -3373,12 +3463,14 @@ class Component extends DCLogic {
     const buildHint=(!s.llm.enabled)?'Enable the LLM in Options to build automatically.':'';
 
     // ---- options panel ----
-    const llm=s.llm; const rt=s.runtime; const w=rt.weights||{};
+    const llm=s.llm; const rt=s.runtime; const w=rt.weights||{}; const dec=s.decision||{}; const dst=s.decisionStatus||{};
     const wTotal=['semantic','bm25','keyword','skill','llm'].reduce((sum,k)=>sum+(+(w[k]||0)),0);
     const wTotalOk=Math.abs(wTotal-1)<0.001;
     const secBtn='display:flex;align-items:center;gap:8px;padding:0 16px;height:42px;background:transparent;color:var(--text);border:var(--bw) solid var(--border2);border-radius:var(--r-sm);font:600 14px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)';
     const tabStyle=(on)=>'flex:1;padding:11px 0;border:none;border-radius:var(--r-sm);cursor:pointer;font:600 13px/1 var(--font-body);transition:background-color var(--dur-fast) var(--ease-soft),color var(--dur-fast) var(--ease-soft);background:'+(on?'var(--surface2)':'transparent')+';color:'+(on?'var(--text)':'var(--muted)');
     const toggleRow=(on)=>'display:flex;align-items:center;gap:11px;width:100%;padding:13px;background:var(--bg);border-radius:var(--r-sm);cursor:pointer;text-align:left;transition:border-color var(--dur-fast) var(--ease-soft);border:var(--bw) solid '+(on?'var(--accent)':'var(--border)');
+    // Two-option segmented control (fit engine, device): a 44px-tall bordered tab pair.
+    const segStyle=(on)=>tabStyle(on)+';min-height:44px;border:var(--bw) solid '+(on?'var(--accent)':'var(--border)');
     const toggleChk=(on)=>'width:20px;height:20px;flex:0 0 auto;border-radius:6px;display:flex;align-items:center;justify-content:center;border:2px solid '+(on?'var(--accent)':'var(--border2)')+';background:'+(on?'var(--accent)':'transparent');
 
     // ---- Filter popup (bulk hide) ----
@@ -3674,8 +3766,38 @@ class Component extends DCLogic {
       // ---- options panel ----
       optionsOpen:s.optionsOpen, closeOptions:()=>this.closeOptions(),
       optTabLlm:s.optionsTab==='llm'&&!s.optLoading, optTabRuntime:s.optionsTab==='runtime'&&!s.optLoading,
+      optTabDecision:s.optionsTab==='decision'&&!s.optLoading,
       setOptTabLlm:()=>this.setState({optionsTab:'llm'}), setOptTabRuntime:()=>this.setState({optionsTab:'runtime'}),
+      setOptTabDecision:()=>{ this.setState({optionsTab:'decision'}); this.refreshDecisionStatus(); },
       optLlmTabStyle:tabStyle(s.optionsTab==='llm'), optRtTabStyle:tabStyle(s.optionsTab==='runtime'),
+      optDecisionTabStyle:tabStyle(s.optionsTab==='decision'),
+      // ---- decision model tab ----
+      decModelPath:dec.model_path, onDecModelPath:(e)=>this.decSet({model_path:e.target.value}),
+      decBinary:dec.server_binary, onDecBinary:(e)=>this.decSet({server_binary:e.target.value}),
+      decBaseUrl:dec.base_url, onDecBaseUrl:(e)=>this.decSet({base_url:e.target.value}),
+      decPort:dec.port, onDecPort:(e)=>this.decSet({port:+e.target.value}),
+      decIdle:dec.idle_shutdown_min, onDecIdle:(e)=>this.decSet({idle_shutdown_min:+e.target.value}),
+      setDecGpu:()=>this.decSet({device:'gpu'}), setDecCpu:()=>this.decSet({device:'cpu'}),
+      decGpuStyle:segStyle(dec.device!=='cpu'), decCpuStyle:segStyle(dec.device==='cpu'),
+      decGpuPressed:dec.device!=='cpu'?'true':'false', decCpuPressed:dec.device==='cpu'?'true':'false',
+      decStatusDot:'width:10px;height:10px;margin-top:3px;flex:0 0 auto;border-radius:99px;background:'+(dst.running?'var(--c-offer-text)':(dst.error?'var(--danger)':'var(--border2)')),
+      decStatusTitle: dst.running ? ('Running'+(dst.model?(' · '+dst.model):'')) : (dst.error?'Not running — last error':'Stopped'),
+      decStatusDetail: dst.running ? ((dst.owned?('Started by the app (pid '+dst.pid+') · stops after '+dec.idle_shutdown_min+' idle min'):(dst.managed?'Already running on this port — reused':'External server'))+' · '+dst.base_url)
+                                   : (dst.error || (dst.managed?'Starts automatically the first time jobs are scored.':'External server at '+dst.base_url+' is not answering.')),
+      testDecision:()=>this.testDecision(), decTestBusy:s.decisionBusy==='test', decTestBusyAttr:s.decisionBusy==='test'?'true':'false',
+      decTestLabel:s.decisionBusy==='test'?'Testing…':'Test',
+      toggleDecisionServer:()=>this.toggleDecisionServer(),
+      decPowerBusy:s.decisionBusy==='start'||s.decisionBusy==='stop', decPowerBusyAttr:(s.decisionBusy==='start'||s.decisionBusy==='stop')?'true':'false',
+      decPowerLabel:s.decisionBusy==='start'?'Starting…':(s.decisionBusy==='stop'?'Stopping…':((dst.running&&dst.owned)?'Stop server':'Start server')),
+      saveDecisionOptions:()=>this.saveDecisionOptions(),
+      decTestText: s.decisionTest ? (s.decisionTest.ok?('Working · sample scored '+Math.round(s.decisionTest.score)+'% in '+s.decisionTest.latency_ms+' ms'):('Failed: '+(s.decisionTest.error||'unknown'))) : '',
+      decTestColor: s.decisionTest ? (s.decisionTest.ok?'var(--c-offer-text)':'var(--danger)') : 'var(--muted)',
+      // ---- fit engine (runtime tab) ----
+      setFitDecision:()=>this.rtSet({fit_engine:'decision'}), setFitLlm:()=>this.rtSet({fit_engine:'llm'}),
+      fitDecisionStyle:segStyle(rt.fit_engine!=='llm'), fitLlmStyle:segStyle(rt.fit_engine==='llm'),
+      fitDecisionPressed:rt.fit_engine!=='llm'?'true':'false', fitLlmPressed:rt.fit_engine==='llm'?'true':'false',
+      rtFitFallback:rt.fit_fallback!==false, toggleRtFallback:()=>this.rtSet({fit_fallback:rt.fit_fallback===false}),
+      rtFallbackRow:toggleRow(rt.fit_fallback!==false), rtFallbackChk:toggleChk(rt.fit_fallback!==false),
       optBusy:!!s.optBusy, optBusyAttr:s.optBusy?'true':'false', optStatus:s.optStatus,
       testBtnLabel:s.optBusy?'Testing…':'Test connection',
       llmEnabled:llm.enabled, toggleLlmEnabled:()=>this.llmSet({enabled:!llm.enabled}),
@@ -3698,7 +3820,7 @@ class Component extends DCLogic {
       rtLinkedinWorkers:rt.linkedin_workers, onRtLinkedinWorkers:(e)=>this.rtSet({linkedin_workers:+e.target.value}),
       rtLlmWorkers:rt.llm_workers, onRtLlmWorkers:(e)=>this.rtSet({llm_workers:+e.target.value}),
       rtLlmFraction:(rt.llm_fraction!=null?rt.llm_fraction:1.0), rtLlmFractionPct:Math.round((rt.llm_fraction!=null?rt.llm_fraction:1.0)*100)+'%', onRtLlmFraction:(e)=>this.rtSet({llm_fraction:+e.target.value}),
-      weightSliders:[['semantic','Semantic'],['bm25','BM25'],['keyword','Keyword'],['skill','Skill'],['llm','LLM fit']].map(([key,label])=>{ const v=(w[key]!=null?w[key]:0); return {key,label,value:v,pct:Math.round(v*100)+'%',onInput:(e)=>this.rtWeightSet(key,+e.target.value)}; }),
+      weightSliders:[['semantic','Semantic'],['bm25','BM25'],['keyword','Keyword'],['skill','Skill'],['llm','Fit verdict']].map(([key,label])=>{ const v=(w[key]!=null?w[key]:0); return {key,label,value:v,pct:Math.round(v*100)+'%',onInput:(e)=>this.rtWeightSet(key,+e.target.value)}; }),
       wTotalLabel:(wTotal.toFixed(2)+(wTotalOk?' ✓':' — must equal 1.00')), wTotalColor:(wTotalOk?'var(--c-offer-text)':'var(--danger)'),
       saveRuntimeStyle:'display:flex;align-items:center;justify-content:center;gap:7px;height:44px;border:none;border-radius:var(--r-sm);font:600 14px/1 var(--font-body);cursor:pointer;margin-top:4px;transition:transform var(--dur-fast) var(--ease-soft),filter var(--dur-fast) var(--ease-soft);color:var(--accent-ink);background:'+(wTotalOk?'var(--accent)':'var(--border2)')+';opacity:'+(wTotalOk?'1':'.7'),
       saveRuntimeOptions:()=>this.saveRuntimeOptions()

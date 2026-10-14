@@ -36,6 +36,14 @@ this file no longer repeats them.
   favorites (`docs/plans/favorite-companies.md`); not yet specified.
 - [ ] **Favorites management** — starred companies can only be un-starred from one of their jobs;
   there is no list of them in the Profile panel yet.
+- [ ] **Decision-model follow-ups** (`docs/plans/decision-models.md`), deferred from the first
+  build: profile-driven criteria as extra `noul` questions (e.g. "Is this for Summer 2027?"),
+  a hybrid prose rationale from the LLM on demand, industry enrichment as a `choice` over the
+  fixed taxonomy, a ROCm-vs-Vulkan speed check, and real user labels (saved/applied jobs) as an
+  evaluation set.
+- [ ] **Daily-search gate still requires the LLM.** The systemd runner skips the day unless the LLM
+  endpoint answers, even though fit verdicts no longer need it (enrichment and keywords still
+  do). Decide whether a reachable decision server should also satisfy the gate.
 
 ### Housekeeping
 
@@ -96,6 +104,7 @@ linked plan for the details.
 | Documents | Profile sidebar collapsed to Candidate ∣ Guidance; one editable Document Guidance | `documents-sidebar-simplify.md` |
 | UI | New Jobs "Filter" button — re-apply keyword filter + block rules to the visible feed | `new-jobs-filter-button.md` |
 | UI | Filter popup — bulk hide by keyword, found-before date, match threshold, or industry, with a live dry-run count | `bulk-filter-popup.md` |
+| Recommendation | Decision model (d3-mini via llama.cpp `/v1/systemone`) as the default fit engine — app-managed server, LLM switch + fallback, `fit_source`, Options → Decision Model | `decision-models.md` |
 | UI | Favorite companies — detail-header star, accent outline on that company's cards; header reworked to star + company row above the title | `favorite-companies.md` |
 | UI | Job card redesign — row layout, industry pills, icon action row | `job-card-redesign.md`, `job-card-rows-and-shared-enrichment.md` |
 | UI | Saved lane + saved jobs exempt from auto-hide | `save-jobs.md`, `saved-jobs-not-auto-hidden.md` |
