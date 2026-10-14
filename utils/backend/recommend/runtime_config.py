@@ -22,7 +22,7 @@ _DEFAULT_WORKERS = max(1, _CPU - 2)
 DEFAULT_RUNTIME_CONFIG: Dict[str, Any] = {
     # analysis toggles
     "enable_analysis": True,        # run RAG analysis after a scrape
-    "enable_llm_rerank": True,      # LLM fit verdict on the top-N (no-ops without an endpoint)
+    "enable_llm_rerank": True,      # fit verdict (decision model or LLM, per fit_engine) on covered jobs
     "enable_llm_skills": False,     # use the LLM (vs gazetteer) for skill extraction
     "enable_llm_compensation": True,  # LLM-extract pay from descriptions when not parsed
     "enable_llm_industry": True,      # LLM-classify each job's industry from the description
@@ -32,6 +32,11 @@ DEFAULT_RUNTIME_CONFIG: Dict[str, Any] = {
     "linkedin_workers": 1,          # LinkedIn desc fetch is forced serial (rate-limit); kept for reference
     "linkedin_delay": 0.5,          # seconds between requests (jittered) — eases rate-limiting
     "llm_workers": 4,
+    # fit verdict engine: "decision" = local decision model (d3-mini via llama.cpp /v1/systemone),
+    # "llm" = the OpenAI-compatible endpoint. With fit_fallback, jobs the active engine fails on
+    # are scored by the other one. See docs/plans/decision-models.md.
+    "fit_engine": "decision",
+    "fit_fallback": True,
     # ranking
     "llm_fraction": 1.0,            # LLM-fit coverage dial: 1.0 = every final job → LLM; <1.0 = top share by semantic+bm25
     "weights": {                    # must sum to 1.0; `llm` renormalized out when absent

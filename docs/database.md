@@ -88,8 +88,9 @@ RAG/embedding relevance signal, upserted by `job_id`. Embedding is profile-indep
 | `rag_score` | Float | Combined hybrid relevance (0..1) |
 | `keyword_group_hits` | JSON | `{group_label: [matched terms]}` |
 | `skill_match` | JSON | `{matched:[...], missing:[...]}` |
-| `llm_score` | Float | Optional LLM verdict (0..100) |
-| `llm_rationale` | Text | Optional LLM explanation |
+| `llm_score` | Float | Optional fit verdict (0..100) from the active fit engine |
+| `llm_rationale` | Text | Optional explanation (LLM prose, or the decision model's one-line probability) |
+| `fit_source` | String(16) | Engine behind the verdict: `decision` or `llm` (NULL = legacy LLM). Gap-fill re-fills verdicts whose source differs from the active engine |
 | `analyzed_at` | DateTime | — |
 
 Deleting a `Job` cascades (ORM-level, via `Job.analysis` backref). Indexes: `idx_job_analyses_job_id` (unique), `idx_job_analyses_profile_id`, `idx_job_analyses_rag_score`.
@@ -150,6 +151,7 @@ All are idempotent (safe to run on every startup) and no-op when the database fi
 | `migrate_job_saved` | `jobs.saved` (INTEGER default 0) |
 | `migrate_job_compensation_checked` | `jobs.compensation_checked` (INTEGER default 0) |
 | `migrate_job_industry` | `jobs.industry` (VARCHAR(64)), `jobs.industry_checked` (INTEGER default 0) |
+| `migrate_analysis_fit_source` | `job_analyses.fit_source` (VARCHAR(16)); existing rows stay NULL (= LLM) |
 | `migrate_job_pipeline_dates` | `jobs.date_first_applied/interview/offer/rejected/ghosted` (TEXT); backfills each from the earliest matching checked `application_statuses.date_reached` |
 | `migrate_clean_bad_compensation` | Data repair: blanks malformed `compensation` strings (e.g. `"USDnan - USDnan hourly"`) via `recommend.compensation.clean_compensation`, and clears `compensation_checked` on the repaired rows so the description extractor re-derives real pay. Runs after the column migrations. |
 | `migrate_reset_unlabeled_industry` | Data repair: clears `industry_checked` on rows stamped by an earlier always-stamp code path that carry no `industry` label, so they're reclassified |

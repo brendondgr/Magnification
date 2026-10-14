@@ -31,7 +31,7 @@ _PROFILE_FIELDS = (
 _ANALYSIS_FIELDS = (
     'embedding', 'embedding_dim', 'extracted_skills',
     'semantic_score', 'bm25_score', 'keyword_score', 'skill_score', 'rag_score',
-    'keyword_group_hits', 'skill_match', 'llm_score', 'llm_rationale',
+    'keyword_group_hits', 'skill_match', 'llm_score', 'llm_rationale', 'fit_source',
 )
 
 
@@ -869,6 +869,7 @@ def _analysis_to_dict(analysis: JobAnalysis, include_embedding: bool = False) ->
         'skill_match': analysis.skill_match or {},
         'llm_score': analysis.llm_score,
         'llm_rationale': analysis.llm_rationale,
+        'fit_source': analysis.fit_source,
         'analyzed_at': analysis.analyzed_at.isoformat() if analysis.analyzed_at else None,
     }
     if include_embedding:

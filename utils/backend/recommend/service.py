@@ -3,7 +3,9 @@ Recommendation orchestration: embed-on-retrieve + skill extraction + hybrid scor
 persisted to JobAnalysis. Parallelized per the runtime config.
 
 This is the glue between the pure helpers (embedder/bm25/ranker/skills) and the database.
-LLM re-ranking (verdict + rationale on the top-N) is layered on in a later phase.
+The fit verdict (``llm_score`` 0-100 + rationale) comes from the engine chosen by
+``runtime.fit_engine``: the local decision model (default) or the OpenAI-compatible LLM, with
+``fit_fallback`` handing jobs one engine fails on to the other (``_fit_rerank``).
 """
 
 import math
@@ -17,6 +19,8 @@ from .enrichment import enrich_jobs
 from .runtime_config import get_runtime_config
 from utils.backend.llm.config import load_llm_endpoint_config
 from utils.backend.llm.client import OpenAIClient
+from utils.backend.decision.server import DecisionUnavailable
+from .decision_rerank import decision_rerank
 
 
 def analyze_jobs(job_ids: Optional[List[int]] = None,
@@ -98,15 +102,13 @@ def analyze_jobs(job_ids: Optional[List[int]] = None,
         if prev and prev.get("llm_score") is not None:
             an["llm_score"] = prev.get("llm_score")
             an["llm_rationale"] = prev.get("llm_rationale")
+            an["fit_source"] = prev.get("fit_source")
 
     llm_new = 0
     if runtime.get("enable_llm_rerank"):
-        n_for_llm = len(_select_llm_indices(analyses, runtime, llm_only_missing=llm_only_missing))
-        _report(progress_callback, "llm", 90,
-                (f"LLM fit verdict on {n_for_llm} of {len(analyses)} job(s)…" if n_for_llm
-                 else f"All {len(analyses)} covered job(s) already have an LLM fit."))
-        llm_new = _llm_rerank(jobs, analyses, profile, runtime,
-                              llm_only_missing=llm_only_missing)
+        llm_new = _fit_rerank(jobs, analyses, profile, runtime,
+                              llm_only_missing=llm_only_missing,
+                              progress_callback=progress_callback)
 
     # Fold the LLM verdict into rag_score. Jobs with no verdict (offline, or outside the
     # llm_fraction coverage share) renormalize over the remaining signals (combined_score handles it).
@@ -134,10 +136,11 @@ def analyze_jobs(job_ids: Optional[List[int]] = None,
             "embedding_dim": len(vec) or None,
             "llm_score": an.get("llm_score"),
             "llm_rationale": an.get("llm_rationale"),
+            "fit_source": an.get("fit_source"),
         }
         db_ops.save_job_analysis(j["id"], payload, profile_id=profile["id"])
 
-    summary_msg = (f"Analyzed {len(analyses)} jobs · {llm_new} new LLM fit"
+    summary_msg = (f"Analyzed {len(analyses)} jobs · {llm_new} new fit verdict"
                    f"{'' if llm_new == 1 else 's'} · {comp_recovered} pay recovered · "
                    f"{industry_recovered} industry tagged.")
     _report(progress_callback, "completed", 100, summary_msg)
@@ -187,6 +190,7 @@ def rescore_jobs(profile: Optional[Dict[str, Any]] = None,
         if prev and prev.get("llm_score") is not None:
             an["llm_score"] = prev.get("llm_score")
             an["llm_rationale"] = prev.get("llm_rationale")
+            an["fit_source"] = prev.get("fit_source")
         signals = {
             "semantic": an["semantic_score"], "bm25": an["bm25_score"],
             "keyword": an["keyword_score"], "skill": an["skill_score"],
@@ -226,6 +230,7 @@ def rescore_jobs(profile: Optional[Dict[str, Any]] = None,
                 "skill_match": an["skill_match"],
                 "llm_score": an.get("llm_score"),
                 "llm_rationale": an.get("llm_rationale"),
+                "fit_source": an.get("fit_source"),
             }, profile_id=profile["id"])
     else:
         # Reweight only: recompute rag_score from the stored sub-scores.
@@ -351,8 +356,17 @@ _LLM_VERDICT_PROMPT = (
 )
 
 
+def _fit_source(an: Dict[str, Any]) -> str:
+    """The engine behind a stored verdict; NULL is a legacy LLM verdict."""
+    return an.get("fit_source") or "llm"
+
+
+def _has_verdict(an: Dict[str, Any], engine: str) -> bool:
+    return an.get("llm_score") is not None and _fit_source(an) == engine
+
+
 def _select_llm_indices(analyses: List[Dict[str, Any]], runtime: Dict[str, Any],
-                        llm_only_missing: bool = True) -> List[int]:
+                        llm_only_missing: bool = True, engine: str = "llm") -> List[int]:
     """
     Choose which analyzed jobs receive an LLM fit verdict this run, honoring the Options →
     Runtime **"Jobs through the LLM"** coverage slider.
@@ -366,8 +380,9 @@ def _select_llm_indices(analyses: List[Dict[str, Any]], runtime: Dict[str, Any],
       bot alike); ``<1.0`` keeps only that top share. Clamped to ``[0, 1]``.
 
     The gap-fill filter is applied **last**: when ``llm_only_missing`` is True, jobs in the
-    coverage set that already carry a verdict are dropped, so repeat runs stay cheap while 100%
-    coverage still guarantees every job ends up with an LLM fit.
+    coverage set that already carry a verdict **from ``engine``** are dropped, so repeat runs
+    stay cheap while 100% coverage still guarantees every job ends up with a fit — and switching
+    engines re-fills the other engine's verdicts rather than mixing the two scales.
     """
     n = len(analyses)
     if n == 0:
@@ -395,11 +410,73 @@ def _select_llm_indices(analyses: List[Dict[str, Any]], runtime: Dict[str, Any],
         coverage = all_idx
 
     if llm_only_missing:
-        coverage = [i for i in coverage if analyses[i].get("llm_score") is None]
+        coverage = [i for i in coverage if not _has_verdict(analyses[i], engine)]
     return coverage
 
 
-def _llm_rerank(jobs, analyses, profile, runtime, llm_only_missing: bool = True) -> int:
+_ENGINES = ("decision", "llm")
+_ENGINE_NAMES = {"decision": "Decision model", "llm": "LLM"}
+
+
+def _fit_engine(runtime: Dict[str, Any]) -> str:
+    """The active engine. A runtime dict without ``fit_engine`` (legacy callers) means the LLM."""
+    engine = runtime.get("fit_engine") or "llm"
+    return engine if engine in _ENGINES else "llm"
+
+
+def _fit_rerank(jobs, analyses, profile, runtime, llm_only_missing: bool = True,
+                progress_callback=None) -> int:
+    """
+    Issue fit verdicts with the active engine over the coverage set, then — when
+    ``runtime.fit_fallback`` is on — hand every job it failed on (server down, endpoint
+    disabled, bad response) to the other engine. Returns the number of new verdicts.
+    """
+    engine = _fit_engine(runtime)
+    order = _select_llm_indices(analyses, runtime, llm_only_missing=llm_only_missing, engine=engine)
+    name = _ENGINE_NAMES[engine]
+    _report(progress_callback, "llm", 90,
+            (f"{name} fit verdict on {len(order)} of {len(analyses)} job(s)…" if order
+             else f"All {len(analyses)} covered job(s) already have a {name} fit."))
+    if not order:
+        return 0
+    new = _run_engine(engine, jobs, analyses, profile, runtime, order, llm_only_missing,
+                      progress_callback)
+    missed = [i for i in order if not analyses[i].pop("_fit_fresh", False)]
+    if not missed or not runtime.get("fit_fallback"):
+        return new
+
+    other = "llm" if engine == "decision" else "decision"
+    if llm_only_missing:  # a job already holding a backup verdict keeps it
+        missed = [i for i in missed if not _has_verdict(analyses[i], other)]
+    if missed:
+        _report(progress_callback, "llm", 90,
+                f"{name} missed {len(missed)} job(s) — falling back to the {_ENGINE_NAMES[other]}…")
+        new += _run_engine(other, jobs, analyses, profile, runtime, missed, llm_only_missing,
+                           progress_callback)
+        for i in missed:
+            analyses[i].pop("_fit_fresh", None)
+    return new
+
+
+def _run_engine(engine, jobs, analyses, profile, runtime, indices, llm_only_missing,
+                progress_callback) -> int:
+    if engine == "llm":
+        return _llm_rerank(jobs, analyses, profile, runtime,
+                           llm_only_missing=llm_only_missing, indices=indices)
+
+    def progress(done: int, total: int) -> None:
+        _report(progress_callback, "llm", 90 + int(9 * done / max(1, total)),
+                f"Decision model: {done}/{total} job(s) scored…")
+    try:
+        return decision_rerank(jobs, analyses, profile, indices, on_progress=progress)
+    except DecisionUnavailable as e:
+        logger.warning(f"Decision model unavailable (non-fatal): {e}")
+        _report(progress_callback, "llm", 90, f"Decision model unavailable: {e}")
+        return 0
+
+
+def _llm_rerank(jobs, analyses, profile, runtime, llm_only_missing: bool = True,
+                indices: Optional[List[int]] = None) -> int:
     """
     Add llm_score + llm_rationale (in place) to the analyzed jobs. Returns the number of new
     verdicts issued.
@@ -408,14 +485,15 @@ def _llm_rerank(jobs, analyses, profile, runtime, llm_only_missing: bool = True)
     ``llm_fraction`` "Jobs through the LLM" slider selects the top share of the **full**
     analyzed set, and — when ``llm_only_missing`` is True — jobs that already carry a verdict
     (e.g. seeded from a prior analysis) are skipped so "Analyze Matches" only fills the gaps
-    within that coverage.
+    within that coverage. ``indices`` (from ``_fit_rerank``) overrides that selection.
     """
     cfg = load_llm_endpoint_config()
     if not cfg.get("enabled"):
         return 0
     if not analyses:
         return 0
-    order = _select_llm_indices(analyses, runtime, llm_only_missing=llm_only_missing)
+    order = (indices if indices is not None
+             else _select_llm_indices(analyses, runtime, llm_only_missing=llm_only_missing))
     if not order:
         return 0
     profile_summary = ranker.build_profile_query(profile)[:2000]
@@ -434,6 +512,8 @@ def _llm_rerank(jobs, analyses, profile, runtime, llm_only_missing: bool = True)
             coerced = _coerce_verdict(verdict)
             if coerced is not None:
                 analyses[idx]["llm_score"], analyses[idx]["llm_rationale"] = coerced
+                analyses[idx]["fit_source"] = "llm"
+                analyses[idx]["_fit_fresh"] = True
                 updated += 1
             elif isinstance(verdict, dict):
                 analyses[idx]["llm_score"] = None
