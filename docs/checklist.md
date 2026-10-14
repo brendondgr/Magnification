@@ -41,9 +41,6 @@ this file no longer repeats them.
   a hybrid prose rationale from the LLM on demand, industry enrichment as a `choice` over the
   fixed taxonomy, a ROCm-vs-Vulkan speed check, and real user labels (saved/applied jobs) as an
   evaluation set.
-- [ ] **Daily-search gate still requires the LLM.** The systemd runner skips the day unless the LLM
-  endpoint answers, even though fit verdicts no longer need it (enrichment and keywords still
-  do). Decide whether a reachable decision server should also satisfy the gate.
 
 ### Housekeeping
 

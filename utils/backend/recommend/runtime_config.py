@@ -32,9 +32,10 @@ DEFAULT_RUNTIME_CONFIG: Dict[str, Any] = {
     "linkedin_workers": 1,          # LinkedIn desc fetch is forced serial (rate-limit); kept for reference
     "linkedin_delay": 0.5,          # seconds between requests (jittered) — eases rate-limiting
     "llm_workers": 4,
-    # fit verdict engine: "decision" = local decision model (d3-mini via llama.cpp /v1/systemone),
-    # "llm" = the OpenAI-compatible endpoint. With fit_fallback, jobs the active engine fails on
-    # are scored by the other one. See docs/plans/decision-models.md.
+    # Pipeline engine: "decision" = local decision model only (d3-mini via llama.cpp
+    # /v1/systemone) — the scrape/analysis pipeline then makes NO LLM calls at all (no pay/industry
+    # enrichment, no LLM skill extraction, no LLM fallback). "llm" = the OpenAI-compatible endpoint
+    # (with fit_fallback, jobs the LLM fails on are scored by the decision model). See uses_llm().
     "fit_engine": "decision",
     "fit_fallback": True,
     # ranking
@@ -49,6 +50,17 @@ DEFAULT_RUNTIME_CONFIG: Dict[str, Any] = {
 }
 
 _ALLOWED_KEYS = tuple(DEFAULT_RUNTIME_CONFIG.keys())
+
+
+def uses_llm(runtime: Dict[str, Any]) -> bool:
+    """
+    Whether the automated scrape/analysis pipeline may call the LLM endpoint at all.
+
+    Only in ``fit_engine="llm"`` mode. Decision mode is decision-model-only: enrichment, LLM skill
+    extraction and any fallback to the LLM are skipped. A runtime dict without ``fit_engine``
+    (legacy callers, tests) keeps the old LLM behaviour.
+    """
+    return (runtime or {}).get("fit_engine") in (None, "", "llm")
 
 
 def get_runtime_config() -> Dict[str, Any]:

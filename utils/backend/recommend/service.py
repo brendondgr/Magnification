@@ -16,7 +16,7 @@ from loguru import logger
 from utils.backend.database import operations as db_ops
 from . import embedder, ranker, skills
 from .enrichment import enrich_jobs
-from .runtime_config import get_runtime_config
+from .runtime_config import get_runtime_config, uses_llm
 from utils.backend.llm.config import load_llm_endpoint_config
 from utils.backend.llm.client import OpenAIClient
 from utils.backend.decision.server import DecisionUnavailable
@@ -315,7 +315,7 @@ def _extract_skills_for_jobs(jobs, profile, runtime, stored=None, force=False) -
 
     extracted: Dict[int, List[str]] = {}
     if pending:
-        if runtime.get("enable_llm_skills"):
+        if runtime.get("enable_llm_skills") and uses_llm(runtime):
             cfg = load_llm_endpoint_config()
             if cfg.get("enabled"):
                 try:
@@ -427,9 +427,10 @@ def _fit_engine(runtime: Dict[str, Any]) -> str:
 def _fit_rerank(jobs, analyses, profile, runtime, llm_only_missing: bool = True,
                 progress_callback=None) -> int:
     """
-    Issue fit verdicts with the active engine over the coverage set, then — when
-    ``runtime.fit_fallback`` is on — hand every job it failed on (server down, endpoint
-    disabled, bad response) to the other engine. Returns the number of new verdicts.
+    Issue fit verdicts with the active engine over the coverage set. In LLM mode with
+    ``runtime.fit_fallback`` on, every job the LLM failed on (endpoint down or disabled, bad
+    response) is handed to the decision model. Decision mode never falls back to the LLM — it
+    makes no LLM calls. Returns the number of new verdicts.
     """
     engine = _fit_engine(runtime)
     order = _select_llm_indices(analyses, runtime, llm_only_missing=llm_only_missing, engine=engine)
@@ -442,10 +443,11 @@ def _fit_rerank(jobs, analyses, profile, runtime, llm_only_missing: bool = True,
     new = _run_engine(engine, jobs, analyses, profile, runtime, order, llm_only_missing,
                       progress_callback)
     missed = [i for i in order if not analyses[i].pop("_fit_fresh", False)]
-    if not missed or not runtime.get("fit_fallback"):
+    # Fallback only ever goes LLM → decision model: decision mode never calls the LLM.
+    if not missed or not runtime.get("fit_fallback") or engine == "decision":
         return new
 
-    other = "llm" if engine == "decision" else "decision"
+    other = "decision"
     if llm_only_missing:  # a job already holding a backup verdict keeps it
         missed = [i for i in missed if not _has_verdict(analyses[i], other)]
     if missed:

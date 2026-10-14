@@ -73,16 +73,15 @@ def test_decision_primary_scores_and_skips_llm(monkeypatch):
     assert not any("_fit_fresh" in a for a in analyses)
 
 
-def test_decision_down_falls_back_to_llm(monkeypatch):
+def test_decision_down_never_falls_back_to_llm(monkeypatch):
+    """Decision mode is decision-model-only: a dead decision server must not trigger LLM calls."""
     llm_calls = _fake_llm(monkeypatch, score=65)
     _fake_decision(monkeypatch, fail=True)
     events = []
     analyses = [{}, {}]
-    assert service._fit_rerank(JOBS, analyses, PROFILE, _runtime(), progress_callback=events.append) == 2
-    assert llm_calls == [2]
-    assert all(a["fit_source"] == "llm" and a["llm_score"] == 65.0 for a in analyses)
-    messages = [e["details"]["message"] for e in events]
-    assert any("unavailable" in m for m in messages) and any("falling back to the LLM" in m for m in messages)
+    assert service._fit_rerank(JOBS, analyses, PROFILE, _runtime(), progress_callback=events.append) == 0
+    assert llm_calls == [] and all("llm_score" not in a for a in analyses)
+    assert any("unavailable" in e["details"]["message"] for e in events)
 
 
 def test_no_fallback_when_disabled(monkeypatch):
@@ -102,11 +101,27 @@ def test_llm_primary_disabled_falls_back_to_decision(monkeypatch):
 
 
 def test_fallback_gapfill_keeps_existing_backup_verdicts(monkeypatch):
-    llm_calls = _fake_llm(monkeypatch)
-    _fake_decision(monkeypatch, fail=True)
-    analyses = [{"llm_score": 50.0, "fit_source": "llm"}, {}]   # job 0 already has an LLM verdict
-    assert service._fit_rerank(JOBS, analyses, PROFILE, _runtime()) == 1
-    assert llm_calls == [1] and analyses[0]["llm_score"] == 50.0
+    _fake_llm(monkeypatch, enabled=False)
+    d_calls = _fake_decision(monkeypatch)
+    analyses = [{"llm_score": 50.0, "fit_source": "decision"}, {}]  # job 0 already has a d3 verdict
+    assert service._fit_rerank(JOBS, analyses, PROFILE, _runtime(fit_engine="llm")) == 1
+    assert d_calls == [[1]] and analyses[0]["llm_score"] == 50.0
+
+
+def test_decision_mode_skips_all_pipeline_llm_calls(monkeypatch):
+    """No enrichment and no LLM skill extraction in decision mode, whatever the toggles say."""
+    from utils.backend.recommend import enrichment
+    from utils.backend.recommend.runtime_config import uses_llm
+
+    assert uses_llm({"fit_engine": "llm"}) and uses_llm({}) and not uses_llm({"fit_engine": "decision"})
+    boom = lambda *a, **k: (_ for _ in ()).throw(AssertionError("LLM must not be called"))
+    monkeypatch.setattr(enrichment, "load_llm_endpoint_config", boom)
+    rt = _runtime(enable_llm_compensation=True, enable_llm_industry=True, enable_llm_skills=True)
+    assert enrichment.enrich_jobs([{"id": 1, "description": "pays $40/hr"}], rt)["candidates"] == 0
+    monkeypatch.setattr(service, "load_llm_endpoint_config", boom)
+    got = service._extract_skills_for_jobs(
+        [{"id": 1, "title": "ML Intern", "description": "Python and PyTorch"}], PROFILE, rt)
+    assert "python" in [s.lower() for s in got[1]]  # gazetteer still runs
 
 
 def test_legacy_runtime_without_engine_keys_is_llm_only(monkeypatch):

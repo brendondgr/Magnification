@@ -87,3 +87,28 @@ def test_not_ready_without_base_url(monkeypatch):
 
     monkeypatch.setattr(llm_health.requests, "get", explode)
     assert llm_health.check_llm_ready() is False
+
+
+def test_pipeline_gate_decision_mode_skips_llm_probe(monkeypatch, tmp_path):
+    """Decision-model mode only needs a configured model; the LLM endpoint is never probed."""
+    from utils.backend.decision import config as dconfig
+    from utils.backend.recommend import runtime_config
+
+    model = tmp_path / "d3.gguf"
+    model.write_bytes(b"GGUF")
+    monkeypatch.setattr(runtime_config, "get_runtime_config", lambda: {"fit_engine": "decision"})
+    monkeypatch.setattr(dconfig, "load_decision_config",
+                        lambda: {"base_url": "", "model_path": str(model)})
+    monkeypatch.setattr(llm_health, "check_llm_ready",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("probed the LLM")))
+    assert llm_health.check_pipeline_ready() is True
+    monkeypatch.setattr(dconfig, "load_decision_config", lambda: {"base_url": "", "model_path": ""})
+    assert llm_health.check_pipeline_ready() is False
+
+
+def test_pipeline_gate_llm_mode_probes_llm(monkeypatch):
+    from utils.backend.recommend import runtime_config
+
+    monkeypatch.setattr(runtime_config, "get_runtime_config", lambda: {"fit_engine": "llm"})
+    monkeypatch.setattr(llm_health, "check_llm_ready", lambda *a, **k: True)
+    assert llm_health.check_pipeline_ready() is True

@@ -68,8 +68,10 @@ b11602 or newer**. Older builds either refuse the model or reject it as "not a d
   or the ROCm/CUDA variant) and the model from `ggml-org/vllm-d3-mini-GGUF`
   (`vllm-d3-mini-Q4_K_M.gguf`, 3.7 GB). Measured on a Strix Halo GPU: about 1.5 s per job, and
   parallel slots do not help (prompt processing is compute-bound). CPU-only is 9-10× slower.
-- Switch engines in **Options → Runtime → Fit engine**. With fallback on, jobs the active engine
-  fails on are scored by the other one. See `docs/recommendation.md`.
+- Switch engines in **Options → Runtime → Fit engine**. **Decision mode makes no LLM calls**: no
+  pay/industry enrichment and no LLM skill extraction, and the daily search no longer waits for
+  the LLM. In LLM mode, jobs the LLM fails on fall back to the decision model. See
+  `docs/recommendation.md`.
 
 ## Commands
 
