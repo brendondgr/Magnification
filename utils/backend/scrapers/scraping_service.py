@@ -269,12 +269,12 @@ def execute_full_scraping_workflow(
             # LLM calls on them — those are the expensive steps this ordering is meant to protect.
             # This is also what makes each iteration surface only *new* jobs vs. earlier passes.
             from ..database.operations import get_existing_job_keys
+            from ..database.job_keys import job_key
             existing_keys = get_existing_job_keys()
             before_db_dedup = len(processed_jobs)
             processed_jobs = [
                 j for j in processed_jobs
-                if (str(j.get('title', '')).strip().lower(), str(j.get('company', '')).strip().lower())
-                not in existing_keys
+                if job_key(j.get('title'), j.get('company')) not in existing_keys
             ]
             removed_existing = before_db_dedup - len(processed_jobs)
             totals['db_dedup_removed'] += removed_existing

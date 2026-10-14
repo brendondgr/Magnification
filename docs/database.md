@@ -154,6 +154,7 @@ All are idempotent (safe to run on every startup) and no-op when the database fi
 | `migrate_analysis_fit_source` | `job_analyses.fit_source` (VARCHAR(16)); existing rows stay NULL (= LLM) |
 | `migrate_job_pipeline_dates` | `jobs.date_first_applied/interview/offer/rejected/ghosted` (TEXT); backfills each from the earliest matching checked `application_statuses.date_reached` |
 | `migrate_clean_bad_compensation` | Data repair: blanks malformed `compensation` strings (e.g. `"USDnan - USDnan hourly"`) via `recommend.compensation.clean_compensation`, and clears `compensation_checked` on the repaired rows so the description extractor re-derives real pay. Runs after the column migrations. |
+| `migrate_hide_duplicate_jobs` | Data repair, every startup: hides (`ignore = 1`, never deletes) visible jobs sharing a `job_key` with another visible job. It keeps one copy per key: saved first, then the longest description, then the oldest |
 | `migrate_reset_unlabeled_industry` | Data repair: clears `industry_checked` on rows stamped by an earlier always-stamp code path that carry no `industry` label, so they're reclassified |
 
 `migrate_site_field` (adds `jobs.site`) exists in the same directory but is **not** wired into
@@ -168,7 +169,7 @@ a standalone legacy tool (run manually if ever needed against a pre-`site` datab
 
 ### Dedupe
 
-`get_existing_job_keys` — set of lowercased `(title, company)` tuples for the whole table, used by the scrape pipeline to drop already-tracked jobs before spending LinkedIn/LLM calls on them (location intentionally excluded)
+`get_existing_job_keys` returns the set of normalized `job_keys.job_key(title, company)` tuples for the whole table. The scrape pipeline uses it to drop already-tracked jobs before spending LinkedIn/LLM calls on them; location is intentionally excluded. `job_keys.py` is the single dedup key: case- and punctuation-insensitive titles, and companies with `.com`, legal forms (Inc, LLC, Corp…) and trailing division words (Science, Research, Labs…) removed.
 
 ### Application status + write-once pipeline dates
 

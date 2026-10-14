@@ -46,6 +46,7 @@ def _run_migrations():
     from .migrate_clean_bad_compensation import migrate as migrate_clean_bad_compensation
     from .migrate_reset_unlabeled_industry import migrate as migrate_reset_unlabeled_industry
     from .migrate_analysis_fit_source import migrate as migrate_analysis_fit_source
+    from .migrate_hide_duplicate_jobs import migrate as migrate_hide_duplicate_jobs
     migrate_profile_blocklists()
     migrate_profile_llm_instructions()
     migrate_profile_favorites()
@@ -57,6 +58,7 @@ def _run_migrations():
     # Data repair (must run after the columns above exist).
     migrate_clean_bad_compensation()
     migrate_reset_unlabeled_industry()
+    migrate_hide_duplicate_jobs()
 
 
 def get_db_session() -> Session:

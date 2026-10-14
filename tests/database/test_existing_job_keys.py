@@ -35,10 +35,17 @@ def test_empty_database_returns_empty_set(temp_db):
     assert db_ops.get_existing_job_keys() == set()
 
 
-def test_returns_lowercased_title_company_key(temp_db):
+def test_returns_normalized_title_company_key(temp_db):
     db_ops.add_job({"title": "Software Engineer", "company": "Acme Corp", "location": "Remote"})
     keys = db_ops.get_existing_job_keys()
-    assert keys == {("software engineer", "acme corp")}
+    assert keys == {("software engineer", "acme")}  # legal suffix dropped (job_keys.job_key)
+
+
+def test_company_name_variants_share_a_key(temp_db):
+    db_ops.add_job({"title": "2027 Applied Science Internship – NLP", "company": "Amazon Science",
+                    "location": "Seattle, WA"})
+    from utils.backend.database.job_keys import job_key
+    assert job_key("2027 Applied Science Internship - NLP", "Amazon.com") in db_ops.get_existing_job_keys()
 
 
 def test_case_insensitive_match_against_seeded_job(temp_db):

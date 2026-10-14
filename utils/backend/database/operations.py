@@ -621,12 +621,16 @@ def get_existing_job_keys() -> Set[Tuple[str, str]]:
     excluded: the same opening reposted across cities should still be recognized
     as already tracked.
 
+    Keys are normalized by ``job_keys.job_key`` (the same key the in-batch dedup uses), so a
+    company-name variant ("Amazon.com" vs "Amazon Science") is still recognized as tracked.
+
     Returns:
         Set of (title, company) tuples.
     """
+    from .job_keys import job_key
     with get_db_context() as db:
         rows = db.query(Job.title, Job.company).all()
-        return {(str(t).strip().lower(), str(c).strip().lower()) for t, c in rows}
+        return {job_key(t, c) for t, c in rows}
 
 
 # ==================== Profile Operations ====================
