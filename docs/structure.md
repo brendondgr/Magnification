@@ -54,6 +54,7 @@ Magnification/
 │   │   ├── routes/             # The ten blueprints (see docs/routes.md for the full map)
 │   │   ├── scrapers/           # Scraping pipeline + the hide rules (job_filter, bulk_filter; docs/job_scraping.md)
 │   │   ├── llm/                # OpenAI-compatible client + endpoint config
+│   │   ├── decision/           # Decision-model fit engine: app-managed llama-server + /v1/systemone client
 │   │   ├── recommend/          # Hybrid recommender + the one shared enrichment pass (docs/recommendation.md)
 │   │   ├── agents/             # In-house generation graphs, no LangGraph (see the rationale table below)
 │   │   ├── pdf_compile.py      # Compile document LaTeX → PDF via pdflatex; cached under data/generated_pdfs/
@@ -71,6 +72,7 @@ Magnification/
 │   ├── agents/                 # Generation graphs, orchestrator, guidance, scoring, LaTeX
 │   ├── backend/                # Shared project-root resolution, lazy jobs feed, bulk-filter API
 │   ├── database/               # CRUD, migrations, pipeline dates, clear-scope (in-memory engines)
+│   ├── decision/               # Decision server manager, /v1/systemone client, fit engine (fake server)
 │   ├── docs/                   # Doc/skill-pointer + doc-link verification
 │   ├── documents/              # Documents, generation, and PDF-route APIs
 │   ├── frontend/               # Theme-token parity, the loading/motion/a11y contract, the Filter popup wiring
@@ -99,6 +101,7 @@ Magnification/
 | `.claude/`, `.agents/`, `.cursor/` | Tool-specific pointer files. No canonical content. |
 | `utils/backend/` | API routes, scraping pipeline, database layer, the cover-letter/résumé generation graphs, and the scheduled daily-search runner. |
 | `utils/backend/agents/` | In-house, plain-Python agents (no LangGraph): `orchestrator.py` drives a node pipeline with progress events and semi-automatic checkpoints; `context.py` loads the job, analysis, and profile; `nodes_shared.py` + `nodes_cover_letter.py` / `nodes_resume.py` hold the nodes; `service.py` runs a graph in a daemon thread; `latex.py` renders the result deterministically. Both graphs are steered by the single editable **Document Guidance** (`document_guidance.py`, persisted to `config/document_guidance.json`) on the first pass and every refine, and `utils/backend/pdf_compile.py` compiles the LaTeX to a cached PDF. (The former ingestion agent and the Behavioral/Writing/Template subsystems were retired — see `docs/plans/documents-sidebar-simplify.md`.) |
+| `utils/backend/decision/` | The default job-fit engine: `config.py` (`config/decision_config.json`), `server.py` (starts, reuses, idles out and stops a dedicated `llama-server` serving a decision model such as d3-mini), `client.py` (`POST /v1/systemone`), `fit.py` (the "should the candidate apply?" question → 0-100 score). See `docs/recommendation.md` and `docs/plans/decision-models.md`. |
 | `utils/backend/scheduler/` | LLM-gated, once-per-day job-search runner + CLI invoked by the systemd units. |
 | `deploy/systemd/` | Systemd **user** units + installer for the web app on boot and the automated daily search (see `deploy/systemd/README.md`). |
 | `utils/frontend/` | The single served page (`templates/index.html`) and its static assets (`static/js/dc-runtime.js`, `static/img/`). No build step, no partials. |
