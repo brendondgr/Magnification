@@ -13,9 +13,15 @@ The per-job fit verdict (the `llm` signal) comes from one of two engines, picked
 | **`decision`** (default) | A local decision model (vLLM-SR **d3-mini** GGUF) on a dedicated, app-managed `llama-server` (`utils/backend/decision/`, llama.cpp b11602+). | One `noul` question through `POST /v1/systemone`: "Should the candidate apply to this job?" → `llm_score = P(yes) × 100`, rationale `"Decision model (…): 87% likely worth applying."` No text is generated, so nothing can fail to parse. |
 | **`llm`** | The OpenAI-compatible endpoint (Options → LLM Endpoint). | JSON `{score 0-100, rationale}` with 2-3 sentences of prose. |
 
-- **Fallback.** With `fit_fallback` on (the default), every job the active engine fails on
-  (server down, endpoint disabled or 503, bad response) is scored by the other engine in the same
-  run.
+- **Decision mode is decision-model-only.** With `fit_engine="decision"` the scrape and analysis
+  pipeline makes **no LLM calls at all**. Pay/industry enrichment and LLM skill extraction are
+  skipped (`runtime_config.uses_llm`), and the gazetteer still extracts skills. A failed decision
+  server leaves jobs without a verdict; it never falls back to the LLM. The daily-search gate
+  (`scheduler.llm_health.check_pipeline_ready`) needs only a configured decision model in this
+  mode.
+- **Fallback (LLM mode only).** With `fit_engine="llm"` and `fit_fallback` on (the default), every
+  job the LLM fails on (endpoint down, disabled or 503, bad response) is scored by the decision
+  model in the same run.
 - **`job_analyses.fit_source`** records which engine produced each verdict (`decision` / `llm`;
   NULL = a legacy LLM verdict). Gap-fill counts a verdict as present only when its source
   matches the active engine, so after a switch (or a fallback) the next Analyze Matches re-fills

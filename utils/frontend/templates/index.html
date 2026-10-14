@@ -1138,14 +1138,14 @@
         <!-- RUNTIME TAB -->
         <sc-if value="{{ optTabRuntime }}" hint-placeholder-val="">
           <div style="font:600 11px/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)" id="fit-engine-label">Fit engine</div>
-          <div style="font:400 11px/1.4 var(--font-body);color:var(--muted);margin:-4px 0 2px">Who decides each job's personal fit score. The <b style="color:var(--text)">decision model</b> runs locally (Options → Decision Model); the <b style="color:var(--text)">LLM</b> writes a prose rationale but needs the endpoint.</div>
+          <div style="font:400 11px/1.4 var(--font-body);color:var(--muted);margin:-4px 0 2px">Which engine runs the pipeline. <b style="color:var(--text)">Decision model</b> = local only: it scores fit and makes <b style="color:var(--text)">no LLM calls</b> (pay/industry extraction and LLM skill extraction are skipped). <b style="color:var(--text)">LLM</b> = the endpoint does fit, pay, industry and skills.</div>
           <div role="group" aria-labelledby="fit-engine-label" style="display:flex;gap:6px">
             <button onclick="{{ setFitDecision }}" aria-pressed="{{ fitDecisionPressed }}" style="{{ fitDecisionStyle }}" style-hover="background:var(--surface2);color:var(--text)">Decision model</button>
             <button onclick="{{ setFitLlm }}" aria-pressed="{{ fitLlmPressed }}" style="{{ fitLlmStyle }}" style-hover="background:var(--surface2);color:var(--text)">LLM</button>
           </div>
           <button onclick="{{ toggleRtFallback }}" style="{{ rtFallbackRow }}" style-hover="border-color:var(--accent)">
             <span style="{{ rtFallbackChk }}"><sc-if value="{{ rtFitFallback }}" hint-placeholder-val=""><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>
-            <div><div style="font:600 13px/1 var(--font-body);color:var(--text)">Fall back to the other engine</div><div style="margin-top:4px;font:400 12px/1.3 var(--font-body);color:var(--muted)">Jobs the active engine can't score (server down, endpoint unreachable) are scored by the other one</div></div>
+            <div><div style="font:600 13px/1 var(--font-body);color:var(--text)">LLM mode: fall back to the decision model</div><div style="margin-top:4px;font:400 12px/1.3 var(--font-body);color:var(--muted)">Jobs the LLM can't score (endpoint down or unreachable) are scored by the decision model. Decision mode never falls back to the LLM.</div></div>
           </button>
           <button onclick="{{ toggleRtAnalysis }}" style="{{ rtAnalysisRow }}" style-hover="border-color:var(--accent)">
             <span style="{{ rtAnalysisChk }}"><sc-if value="{{ rtEnableAnalysis }}" hint-placeholder-val=""><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>

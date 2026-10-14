@@ -33,7 +33,7 @@ from utils.backend.database import operations as db_ops
 from utils.backend.llm.client import OpenAIClient
 from utils.backend.llm.config import load_llm_endpoint_config
 from .compensation import clean_compensation, extract_enrichment_llm, needs_enrichment
-from .runtime_config import get_runtime_config
+from .runtime_config import get_runtime_config, uses_llm
 
 ProgressFn = Optional[Callable[[str], None]]
 
@@ -83,6 +83,10 @@ def enrich_jobs(jobs: List[Dict[str, Any]], runtime: Optional[Dict[str, Any]] = 
     re-query jobs that were already checked.
     """
     empty = {"candidates": 0, "compensation": 0, "industry": 0}
+
+    runtime = runtime if runtime is not None else get_runtime_config()
+    if not uses_llm(runtime):  # decision-model-only mode: no LLM calls at all
+        return empty
 
     fields = enrichment_fields(runtime)
     comp_on, industry_on = fields["compensation"], fields["industry"]

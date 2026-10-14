@@ -25,7 +25,7 @@ from typing import Callable, Optional
 from loguru import logger
 
 from ..paths import get_project_root
-from .llm_health import check_llm_ready
+from .llm_health import check_pipeline_ready
 
 DEFAULT_MAX_ATTEMPTS = 6
 DEFAULT_INTERVAL_SECONDS = 600  # 10 minutes → 6 attempts ≈ 1 hour
@@ -76,7 +76,7 @@ def run_daily_search(
     sleep_fn: Callable[[float], None] = time.sleep,
     today: Optional[date] = None,
     state_path: Optional[Path] = None,
-    check_llm: Callable[[], bool] = check_llm_ready,
+    check_llm: Callable[[], bool] = check_pipeline_ready,
 ) -> int:
     """Run (or skip) today's LLM-gated job search. Returns a process exit code.
 

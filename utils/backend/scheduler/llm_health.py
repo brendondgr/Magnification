@@ -9,6 +9,8 @@ this automatically follows whatever endpoint the app is configured to use
 
 from __future__ import annotations
 
+import os
+
 import requests
 from loguru import logger
 
@@ -20,6 +22,24 @@ _MAX_PROBE_TIMEOUT = 10.0
 
 def _models_url(base_url: str) -> str:
     return base_url.rstrip("/") + "/models"
+
+
+def check_pipeline_ready(timeout: float | None = None) -> bool:
+    """
+    Gate for the daily search. In decision-model mode the pipeline makes no LLM calls, so it only
+    needs a configured decision model (the app starts its server on demand); in LLM mode the LLM
+    endpoint must answer.
+    """
+    from ..decision.config import load_decision_config
+    from ..recommend.runtime_config import get_runtime_config, uses_llm
+
+    if uses_llm(get_runtime_config()):
+        return check_llm_ready(timeout)
+    cfg = load_decision_config()
+    ready = bool(cfg["base_url"] or (cfg["model_path"] and os.path.isfile(cfg["model_path"])))
+    if not ready:
+        logger.warning("Decision-model mode but no decision model is configured; not running.")
+    return ready
 
 
 def check_llm_ready(timeout: float | None = None) -> bool:

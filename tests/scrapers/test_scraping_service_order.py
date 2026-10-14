@@ -122,6 +122,13 @@ def test_pipeline_order_skips_db_duplicates_and_filtered_jobs(temp_db, monkeypat
                         classmethod(lambda cls, *a, **kw: object()))
     monkeypatch.setattr(enrichment_module, "extract_enrichment_llm", fake_extract_enrichment_llm)
     monkeypatch.setattr(recommend_service_module, "analyze_jobs", fake_analyze_jobs)
+    # Pin LLM mode: decision-model mode (the default) runs no enrichment pass at all.
+    from utils.backend.recommend import runtime_config as runtime_config_module
+    real_runtime = runtime_config_module.get_runtime_config
+    monkeypatch.setattr(runtime_config_module, "get_runtime_config",
+                        lambda: {**real_runtime(), "fit_engine": "llm",
+                                 "enable_llm_compensation": True, "enable_llm_industry": True,
+                                 "enable_analysis": True})
 
     result = svc.execute_full_scraping_workflow(save_to_database=True)
 
