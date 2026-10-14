@@ -55,15 +55,18 @@ when the caller doesn't override them, then loops an inner closure,
    calls `jobspy.scrape_jobs` once per site sequentially. `offset` advances by `results_wanted`
    each iteration so later passes page deeper into each board's results.
 3. **`processing`** — `data_processor.process_scraped_jobs`: `deduplicate_jobs` (in-batch, within
-   and across sites, keyed on lowercased `(title, company)` — location is deliberately excluded
-   so the same opening re-posted in multiple cities collapses to one row), then per-job
+   and across sites, keyed on `database.job_keys.job_key(title, company)` — location is
+   deliberately excluded so the same opening re-posted in multiple cities collapses to one row).
+   The key ignores case, punctuation and dash style in the title. It also normalizes the
+   company: domain suffixes, legal forms and trailing division words are removed, so "Amazon",
+   "Amazon.com" and "Amazon Science" listing one internship count as one job. Then per-job
    `clean_job_data` (string trim, `job_url`→`link` fallback) which builds the compensation string
    via `jobspy_wrapper.build_compensation_string` whenever the board didn't already supply one
    (`_finite_amount`/`_clean_token` reject jobspy's NaN salary fields so a board with no pay data
    yields `''`, not `"USDnan - USDnan"`), then `validate_job` (requires title/company/location)
    and `transform_to_db_format`.
-4. **DB dedup** — `database.operations.get_existing_job_keys()` returns every `(title, company)`
-   already in the table; any processed job matching one is dropped *before* the LinkedIn fetch or
+4. **DB dedup** — `database.operations.get_existing_job_keys()` returns the same normalized
+   `job_key` for every job already in the table; any processed job matching one is dropped *before* the LinkedIn fetch or
    any LLM call runs, so those expensive steps only ever touch jobs that are both new and pass
    this check.
 5. **`fetching_descriptions`** — for the remaining LinkedIn-sourced jobs, `apply_title_filter`

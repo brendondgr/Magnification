@@ -11,6 +11,7 @@ from typing import List, Dict, Any, Set, Tuple
 import logging
 
 from .jobspy_wrapper import build_compensation_string, normalize_job_data
+from ..database.job_keys import job_key
 from ..recommend.compensation import clean_compensation
 
 logger = logging.getLogger(__name__)
@@ -19,6 +20,10 @@ logger = logging.getLogger(__name__)
 def deduplicate_jobs(job_list: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     Remove duplicate job listings based on title + company, within and across sites.
+
+    The key is ``database.job_keys.job_key``: case/punctuation-insensitive titles and company
+    names with domain suffixes, legal forms and trailing division words removed, so "Amazon",
+    "Amazon.com" and "Amazon Science" posting the same internship collapse to one listing.
 
     Location is intentionally excluded from the key: companies commonly re-post the
     same opening across many cities, and those postings should collapse to one listing
@@ -35,11 +40,8 @@ def deduplicate_jobs(job_list: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     duplicates_removed = 0
 
     for job in job_list:
-        # Create composite key for deduplication
-        title = str(job.get('title', '')).strip().lower()
-        company = str(job.get('company', '')).strip().lower()
-
-        key = (title, company)
+        key = job_key(job.get('title'), job.get('company'))
+        title, company = key
 
         if key not in seen and title and company:  # Skip if missing required fields
             seen.add(key)

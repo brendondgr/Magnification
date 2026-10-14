@@ -15,7 +15,8 @@ How data enters, moves through, and reaches the UI. Source: `utils/backend/`, `a
 Find Jobs modal → POST /api/scrape/start
       → scraping_service.execute_full_scraping_workflow (orchestrator)
           → task_generator → jobspy_wrapper (concurrent_scraper)
-          → data_processor.deduplicate_jobs (in-batch, within/across job sites, by Title+Company)
+          → data_processor.deduplicate_jobs (in-batch, within/across job sites, by normalized
+            Title+Company — database/job_keys.job_key folds "Amazon.com"/"Amazon Science" → "amazon")
           → database/operations.get_existing_job_keys (drop jobs already tracked, same
               Title+Company match — before spending any LinkedIn/LLM calls on them)
           → linkedin_scraper.fetch_descriptions_for_jobs (SERIAL — one request at a time,
