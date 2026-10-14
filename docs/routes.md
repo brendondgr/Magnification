@@ -73,7 +73,12 @@ Configures the recommendation system. Config is stored in gitignored JSON (`conf
 | --- | --- | --- |
 | `/api/options/llm` | GET / POST | Get / save the OpenAI-compatible endpoint config (base_url, api_key, model, temperature, max_tokens, timeout, enabled) |
 | `/api/options/llm/test` | POST | Probe the endpoint (uses posted config if given, else saved); returns `{ok, ...}` |
-| `/api/options/runtime` | GET / POST | Get / save runtime knobs (parallel worker counts, analysis toggles, score weights, llm_fraction) |
+| `/api/options/runtime` | GET / POST | Get / save runtime knobs (parallel worker counts, analysis toggles, fit engine + fallback, score weights, llm_fraction) |
+| `/api/options/decision` | GET / POST | Get / save the decision-model server config (`config/decision_config.json`) |
+| `/api/options/decision/status` | GET | Whether a decision server answers, which model, and whether this app started it |
+| `/api/options/decision/start` | POST | Start (or adopt) the decision server now; blocks while the model loads |
+| `/api/options/decision/stop` | POST | Stop the decision server this app started |
+| `/api/options/decision/test` | POST | Start if needed and score one sample job (posted config overrides the saved one) |
 
 ## Profile API (`profile_bp`)
 
