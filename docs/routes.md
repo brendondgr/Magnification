@@ -7,6 +7,7 @@ Page routes and JSON API endpoints. Endpoint contracts are in `docs/api-contract
 | Path | Method | Purpose | Returns |
 | --- | --- | --- | --- |
 | `/` | GET | Serves the whole UI | `utils/frontend/templates/index.html` |
+| `/api/help` (alias `/api`) | GET | Lists every `/api` route with its methods, one-line summary, and full docstring, built from Flask's route table, so an agent that only knows the port can find its way | `app.py` (`api_help`) |
 | `/static/<path>` | GET | Static JS/images | Flask static handler |
 
 These are the only non-API routes. The UI is a single file — there are no HTML partials and no

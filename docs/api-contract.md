@@ -11,6 +11,10 @@ JSON-over-HTTP contracts for the Flask blueprints. All endpoints return JSON unl
 - **Errors:** endpoints return an error JSON body with a non-2xx status. The exact error envelope is defined per handler; standardizing it is a follow-up.
 - **IDs:** job IDs are integers (`<int:job_id>`); scrape runs use a string `job_id` task identifier.
 
+## API help
+
+- `GET /api/help` (alias `GET /api`) → `{note, count, routes:[{path, methods, summary, doc}, ...]}` for every `/api` route, sorted by path. It is built from Flask's `url_map` and each view's docstring at request time, so it cannot drift from the code. `summary` is the docstring's first paragraph on one line (empty for the few views without a docstring), and `methods` omits `HEAD`/`OPTIONS`. `note` tells the caller that GET routes are read-only and names the two starting points for job data.
+
 ## Config
 
 - `GET /api/config/load` → current job-search configuration object (titles, filters, locations).

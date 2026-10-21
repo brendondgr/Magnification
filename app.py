@@ -1,6 +1,8 @@
 import os
 
-from flask import Flask, send_file
+import inspect
+
+from flask import Flask, jsonify, send_file
 
 # Initialize database on import
 from utils.backend.database import init_database
@@ -43,6 +45,34 @@ LoggerWrapper()
 @application.route('/')
 def index():
     return send_file(INDEX_HTML)
+
+@application.route('/api')
+@application.route('/api/help')
+def api_help():
+    """List every API route with its methods and docstring, built from Flask's own route table.
+
+    Meant for agents and scripts that only know the port: start here, then call what you need.
+    GET routes are read-only; POST/PATCH/PUT/DELETE routes change data or config.
+    """
+    routes = []
+    for rule in application.url_map.iter_rules():
+        if not rule.rule.startswith('/api'):
+            continue
+        doc = inspect.getdoc(application.view_functions[rule.endpoint]) or ''
+        routes.append({
+            'path': rule.rule,
+            'methods': sorted(rule.methods - {'HEAD', 'OPTIONS'}),
+            'summary': doc.split('\n\n', 1)[0].replace('\n', ' '),
+            'doc': doc,
+        })
+    routes.sort(key=lambda r: (r['path'], r['methods']))
+    return jsonify({
+        'note': ('GET routes are read-only. POST, PATCH, PUT and DELETE routes change jobs, '
+                 'profiles or shared config. Start with GET /api/recommend/report (ranked, '
+                 'analyzed jobs) or GET /api/jobs?with_analysis=1 (the whole feed).'),
+        'count': len(routes),
+        'routes': routes,
+    })
 
 if __name__ == '__main__':
     # PORT env override lets the dev server run alongside other instances
