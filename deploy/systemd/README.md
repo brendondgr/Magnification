@@ -22,7 +22,9 @@ jobs restart      # restart it
 jobs stop         # stop it
 jobs status       # status
 jobs logs [-f]    # recent logs (-f to follow)
-jobs search       # run the daily job search now (bypasses the daily guard)
+jobs search       # run the daily job search now for every daily workspace (bypasses the daily guard)
+jobs search part-time   # ...or for just one workspace
+jobs workspaces   # list workspaces and which ones run daily
 ```
 
 `install.sh` installs this as `~/.local/bin/jobsctl` plus a `jobs` shell function
@@ -36,14 +38,18 @@ without the function.
 On boot (and once per day) the timer starts a oneshot service that runs
 `python -m utils.backend.scheduler`. That runner:
 
-1. Skips immediately if today's search was already handled (a once-per-day stamp
-   at `data/daily_search_state.json`).
+1. Picks the workspaces whose daily search is on (Options → Workspaces), in run
+   order, and skips any whose search today was already handled (each workspace has
+   its own once-per-day stamp: `data/daily_search_state.json` for Internships,
+   `data/workspaces/<slug>/daily_search_state.json` for the others).
 2. Otherwise probes the LLM (`GET {base_url}/models`, endpoint from
    `config/llm_endpoint_config.json`). It re-checks **every 10 minutes, up to 6
    times (~1 hour)**.
 3. The first time the LLM is reachable, it runs the full scrape + analysis once
-   and stamps the day.
-4. If all 6 checks fail, it logs and **skips the day** (stamps it as
+   per due workspace, one after another, inside that workspace (its own search
+   config and database), and stamps each. One workspace failing doesn't stop the
+   next.
+4. If all 6 checks fail, it logs and **skips the day** (stamps every due workspace
    `llm_unavailable`); nothing retries until the next boot/daily trigger.
 
 The retry loop lives in the Python runner, so the units stay simple.

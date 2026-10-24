@@ -1,6 +1,24 @@
 # Workspaces — Separate Search Profiles with Their Own Data
 
-> **Status: draft, awaiting user review.** Nothing below has been implemented.
+> **Status: implemented** on branch `workspaces` (Steps 1–7; Step 8 is the Part-Time setup).
+> Deviations from the draft, decided while building:
+> - **Document generation doesn't block a switch.** An interactive generation can sit paused at a
+>   checkpoint indefinitely, so it is pinned to its workspace (`spawn_in_workspace(...,
+>   blocks_switch=False)`) but only Find Jobs and Analyze Matches return 409.
+> - **The type filter trusts LinkedIn.** LinkedIn applies `job_type` / `is_remote` server-side and
+>   returns listings with no description and often no type, so a LinkedIn listing is only dropped
+>   when it explicitly carries a different type, and never on the remote rule. The filter runs on
+>   the raw results, *before* in-batch dedup, so a dropped listing can't shadow a kept duplicate.
+> - **Search targets live in `scrapers/search_targets.py`** (not `task_generator.py`).
+> - **The preview / test root** is the `MAGNIFICATION_WORKSPACE_ROOT` env var plus the autouse
+>   `tmp_workspace_root` fixture.
+> - **The legacy database gained two nullable columns** (`jobs.job_type`, `jobs.is_remote`) the
+>   first time the new code started against it. The migration is additive only; no rows changed.
+>   A full copy was taken first-thing afterwards at
+>   `data/magnificiation.db.bak-2026-10-24-pre-workspaces`.
+> - **Part-Time search terms** gained the user's requested *AI Applications Engineer* /
+>   *AI Automation Engineer* family (applied AI, AI solutions/integration, LLM application,
+>   generative AI, AI agent and workflow-automation roles).
 
 ## 1. Introduction
 

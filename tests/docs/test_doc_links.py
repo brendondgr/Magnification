@@ -28,7 +28,7 @@ CODE_PATH = re.compile(
 
 # Paths that are created at runtime rather than committed, plus the brace-expansion
 # shorthand the checklist uses to group a family of plans.
-RUNTIME_PATHS = {"config/document_guidance.json"}
+RUNTIME_PATHS = {"config/document_guidance.json", "config/workspaces.json"}
 
 
 def _markdown_files():

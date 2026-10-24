@@ -18,6 +18,11 @@ Find Jobs).
 | `resume_text`, `source_filename` | The extracted résumé text + original filename (kept so the profile can be rebuilt). |
 
 Profiles live in the `profiles` table (see `docs/database.md`); exactly one is `is_active`.
+Each **workspace** has its own database and therefore its own active profile: creating a workspace
+can copy another workspace's profile (résumé text, skills, interests, titles, keyword groups,
+blocklists, favorites), after which the two evolve independently. Keyword groups are a hard filter
+per workspace, so a copied profile's groups usually need editing for the new purpose (e.g. drop an
+"intern" group in a Part-Time workspace). See `docs/plans/workspaces-multi-profile.md`.
 The shipped UI manages a single "default" profile.
 
 ## Blocking (blocklists & scoped keyword groups)

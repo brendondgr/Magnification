@@ -62,7 +62,7 @@ routes list, create and switch workspaces. See `docs/plans/workspaces-multi-prof
 | `/api/jobs/<int:job_id>/ignore` | PATCH | Hide/ignore a job |
 | `/api/jobs/<int:job_id>/save` | PATCH | Save/unsave a job (the Saved lane) |
 | `/api/jobs/<int:job_id>/status` | PATCH | Update application/tracker status |
-| `/api/database/clear` | POST | Clear the database (`scope`: `full` \| `jobs`) |
+| `/api/database/clear` | POST | Clear the **active workspace's** database (`scope`: `full` \| `jobs`); other workspaces are untouched |
 
 ## LLM API (`llm_bp`, prefix `/api`)
 

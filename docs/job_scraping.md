@@ -20,19 +20,26 @@ Both entry points call the **same** orchestrator, `scraping_service.execute_full
 - **The scheduler's daily runner** (`utils/backend/scheduler/daily_runner.run_daily_search`) — an
   LLM-gated, once-per-day driver invoked out-of-band (e.g. via systemd timer). It re-checks
   `check_llm_ready` up to `max_attempts` times (default 6, 10 min apart) and, the first time the
-  LLM answers, calls `execute_full_scraping_workflow(save_to_database=True)` with no
-  `progress_callback`. A stamp file (`data/daily_search_state.json`) guarantees at most one real
-  run per calendar day; the outcome (`success` / `scrape_error` / `scrape_failed` /
-  `llm_unavailable`) is recorded there.
+  pipeline answers, calls `execute_full_scraping_workflow(save_to_database=True)` with no
+  `progress_callback` **once per workspace whose daily search is on**, in run order, each inside
+  `workspaces.context.use_workspace(slug)`. Each workspace's own stamp file
+  (`workspaces.paths.daily_state_path`; `data/daily_search_state.json` for Internships) guarantees
+  at most one real run per workspace per calendar day; the outcome (`success` / `scrape_error` /
+  `scrape_failed` / `llm_unavailable`) is recorded there. `--workspace <slug>` runs just one.
+
+Every run acts on one workspace: the config it reads and the database it writes are that
+workspace's (see `docs/plans/workspaces-multi-profile.md`).
 
 ## Module map (`utils/backend/scrapers/`)
 
 | File | Owns |
 | --- | --- |
 | `scraping_service.py` | The orchestrator — `execute_full_scraping_workflow` (the shared entry point) and `scrape_jobs_quick`/`get_workflow_status` helpers. |
-| `task_generator.py` | `load_jobs_config` (reads `config/jobs_config.json`) and the `ScrapingTask` dataclass (unused by the live workflow, which builds tasks via `JobSpyScraper` directly). |
+| `task_generator.py` | `load_jobs_config` (reads the current workspace's `jobs_config.json`) and the `ScrapingTask` dataclass (unused by the live workflow, which builds tasks via `JobSpyScraper` directly). |
 | `jobspy_wrapper.py` | `JobScrapeTask` — runs `jobspy.scrape_jobs` once per site for one job title/country; `build_compensation_string` (the one place min/max/currency/interval become a display string, NaN-safe); `normalize_job_data`. |
-| `concurrent_scraper.py` | `JobSpyScraper` — builds one `JobScrapeTask` per (title × country), runs them on a `ThreadPoolExecutor`, aggregates `all_jobs` and per-task summaries. |
+| `concurrent_scraper.py` | `JobSpyScraper` — builds one `JobScrapeTask` per (title × country × search target), runs them on a `ThreadPoolExecutor`, aggregates `all_jobs` and per-task summaries. |
+| `search_targets.py` | `normalize_search_locations` — the config's `search_locations` (`{location, distance}` / `{remote: true}`) or the legacy single `location`, as targets each run as its own search; `remote_location_for(country)`. |
+| `type_filter.py` | Post-scrape enforcement of `job_type` (when `strict_job_type`) and of remote targets — Indeed drops both filters whenever `hours_old` is set; LinkedIn applies them server-side and is trusted. Also normalizes JobSpy's `job_type` / `is_remote` for storage. |
 | `data_processor.py` | `process_scraped_jobs` — in-batch dedup, field cleaning (incl. compensation), validation, transform to DB-row shape; `get_job_statistics`. |
 | `linkedin_scraper.py` | `fetch_descriptions_for_jobs` — fetches LinkedIn's guest-API description HTML for jobs missing one; forced serial (see below). |
 | `job_filter.py` | `load_filter_config`, `apply_title_filter`/`apply_keyword_filter` (flat-OR or nested-AND-of-OR), `filter_and_mark_jobs` (DB-backed, also applies profile block rules), `apply_profile_filters` (retroactive re-apply). |
@@ -43,24 +50,30 @@ Both entry points call the **same** orchestrator, `scraping_service.execute_full
 ## The run, step by step
 
 `execute_full_scraping_workflow` (`scraping_service.py`) resolves `search_terms` / `sites` /
-`results_wanted` / `hours_old` / `location` / `countries` / `job_type` from `jobs_config.json`
+`results_wanted` / `hours_old` / search targets / `countries` / `job_type` / `strict_job_type` from `jobs_config.json`
 when the caller doesn't override them, then loops an inner closure,
 `_scrape_process_store(iteration, offset)`, once per **iteration**:
 
 1. **`init`** — load config, compute `max_iterations` (`config.max_iterations`, clamped `1..5`;
    forced to `1` when `save_to_database=False`, since only DB mode can dedup across passes).
 2. **`scraping`** — `JobSpyScraper(job_titles=search_terms, sites, results_wanted, hours_old,
-   countries, job_type, offset)` builds one `JobScrapeTask` per (title × country) and runs them
-   concurrently (`ThreadPoolExecutor`, `cpu_count() - THREAD_RESERVE` workers, min 1). Each task
-   calls `jobspy.scrape_jobs` once per site sequentially. `offset` advances by `results_wanted`
-   each iteration so later passes page deeper into each board's results.
+   countries, job_type, offset, targets)` builds one `JobScrapeTask` per (title × country ×
+   target) and runs them concurrently (`ThreadPoolExecutor`, `cpu_count() - THREAD_RESERVE`
+   workers, min 1). A radius target passes `location` + `distance`; a remote target passes
+   `is_remote=True` with the country as the location. Each task calls `jobspy.scrape_jobs` once
+   per site sequentially and stamps its results with `search_target` / `target_remote`. `offset`
+   advances by `results_wanted` each iteration so later passes page deeper into each board's
+   results.
+   **Type filter** — `type_filter.enforce_job_type` (only with `strict_job_type`) and
+   `enforce_remote` then drop listings the boards returned despite the filters, before dedup, so
+   they cost nothing downstream. Counts land in `steps.type_filter` and the activity feed.
 3. **`processing`** — `data_processor.process_scraped_jobs`: `deduplicate_jobs` (in-batch, within
    and across sites, keyed on `database.job_keys.job_key(title, company)` — location is
    deliberately excluded so the same opening re-posted in multiple cities collapses to one row).
    The key ignores case, punctuation and dash style in the title. It also normalizes the
    company: domain suffixes, legal forms and trailing division words are removed, so "Amazon",
    "Amazon.com" and "Amazon Science" listing one internship count as one job. Then per-job
-   `clean_job_data` (string trim, `job_url`→`link` fallback) which builds the compensation string
+   `clean_job_data` (string trim, `job_url`→`link` fallback, the board's `job_type` / `is_remote` kept for the `jobs` row) which builds the compensation string
    via `jobspy_wrapper.build_compensation_string` whenever the board didn't already supply one
    (`_finite_amount`/`_clean_token` reject jobspy's NaN salary fields so a board with no pay data
    yields `''`, not `"USDnan - USDnan"`), then `validate_job` (requires title/company/location)
