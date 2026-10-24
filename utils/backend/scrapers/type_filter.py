@@ -17,8 +17,8 @@ and most were neither local nor remote. So LinkedIn gets two passes:
 2. After its description is fetched, :func:`enforce_fetched_linkedin` re-checks it with no trust.
    The fetch also reads the posting's own "Employment type" (``linkedin_scraper``), which decides
    the job type; the text cue is only a fallback (benefits text mentions "part-time" in full-time
-   postings). A remote target's listing must say remote — or be listed under just the country,
-   which is how LinkedIn shows remote jobs. Listings whose posting couldn't be fetched are kept.
+   postings). A remote target's listing must say remote in its title or location — or be listed
+   under just the country, which is how LinkedIn shows remote jobs; its description doesn't count. Listings whose posting couldn't be fetched are kept.
 
 With ``accept_contract``, contract listings count as a match too (hourly remote contract work is
 often as flexible as part-time).
@@ -116,13 +116,19 @@ def enforce_job_type(jobs: List[Dict[str, Any]], job_type: Optional[str], strict
     return kept, len(jobs) - len(kept)
 
 
-def is_remote_listing(job: Dict[str, Any]) -> bool:
-    """True when the board flags the listing remote, or its location/title/description says so."""
+def is_remote_listing(job: Dict[str, Any], include_description: bool = True) -> bool:
+    """True when the board flags the listing remote, or its location/title (/description) says so.
+
+    ``include_description=False`` for LinkedIn postings: "remote" turns up in on-site postings'
+    descriptions ("remote sensing", "not remote", "remote monitoring"), which kept on-site jobs in
+    the first Part-Time re-check.
+    """
     if normalize_is_remote(job.get("is_remote")) == 1:
         return True
     if _COUNTRY_ONLY.match(str(job.get("location") or "")):
         return True
-    return bool(_REMOTE_CUE.search(_text(job, "location", "title", "description")))
+    fields = ("location", "title", "description") if include_description else ("location", "title")
+    return bool(_REMOTE_CUE.search(_text(job, *fields)))
 
 
 def enforce_remote(jobs: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
@@ -146,7 +152,7 @@ def enforce_fetched_linkedin(jobs: List[Dict[str, Any]], job_type: Optional[str]
         elif job_type and strict and not matches_job_type(job, job_type, trust_server=False,
                                                           accept_contract=accept_contract):
             type_dropped += 1
-        elif job.get("target_remote") and not is_remote_listing(job):
+        elif job.get("target_remote") and not is_remote_listing(job, include_description=False):
             remote_dropped += 1
         else:
             kept.append(job)

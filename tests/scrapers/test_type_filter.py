@@ -87,16 +87,19 @@ def test_fetched_linkedin_listings_are_rechecked_without_trust():
              location="Reston, VA", target_remote=True),
         _job("Remote Analyst", site="linkedin", description="Part-time, fully remote.",
              location="United States", target_remote=True),
+        _job("Research Assistant", site="linkedin", description="Part-time. Remote sensing lab.",
+             location="University Park, PA", target_remote=True),
         _job("Data Scientist", site="linkedin", description=""),   # fetch failed: nothing to judge
         _job("Indeed Analyst", site="indeed", description="full-time"),  # other boards: first pass only
     ]
     kept, type_dropped, remote_dropped = enforce_fetched_linkedin(jobs, "parttime", strict=True)
     assert [j["title"] for j in kept] == [
         "Part-time ML Engineer", "Remote Analyst", "Data Scientist", "Indeed Analyst"]
-    assert (type_dropped, remote_dropped) == (1, 1)
+    # The on-site research assistant whose description mentions "remote sensing" is dropped too.
+    assert (type_dropped, remote_dropped) == (1, 2)
     # Without strict, only the remote rule applies.
     kept, type_dropped, remote_dropped = enforce_fetched_linkedin(jobs, "parttime", strict=False)
-    assert (type_dropped, remote_dropped) == (0, 1)
+    assert (type_dropped, remote_dropped) == (0, 2)
 
 
 def test_board_type_beats_text_cues_and_contract_can_count():
