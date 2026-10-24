@@ -75,3 +75,25 @@ def test_processed_jobs_carry_job_type_and_remote_for_the_database():
          "site": "indeed", "job_type": float("nan"), "is_remote": float("nan")},
     ])
     assert [(j["job_type"], j["is_remote"]) for j in processed] == [("parttime", 1), (None, None)]
+
+
+def test_fetched_linkedin_listings_are_rechecked_without_trust():
+    from utils.backend.scrapers.type_filter import enforce_fetched_linkedin
+
+    jobs = [
+        _job("Part-time ML Engineer", site="linkedin", description="20 hours per week"),
+        _job("AI Engineer", site="linkedin", description="A full-time role in Reston, VA."),
+        _job("Analyst", site="linkedin", description="Part-time. On-site in Reston, VA.",
+             location="Reston, VA", target_remote=True),
+        _job("Remote Analyst", site="linkedin", description="Part-time, fully remote.",
+             location="United States", target_remote=True),
+        _job("Data Scientist", site="linkedin", description=""),   # fetch failed: nothing to judge
+        _job("Indeed Analyst", site="indeed", description="full-time"),  # other boards: first pass only
+    ]
+    kept, type_dropped, remote_dropped = enforce_fetched_linkedin(jobs, "parttime", strict=True)
+    assert [j["title"] for j in kept] == [
+        "Part-time ML Engineer", "Remote Analyst", "Data Scientist", "Indeed Analyst"]
+    assert (type_dropped, remote_dropped) == (1, 1)
+    # Without strict, only the remote rule applies.
+    kept, type_dropped, remote_dropped = enforce_fetched_linkedin(jobs, "parttime", strict=False)
+    assert (type_dropped, remote_dropped) == (0, 1)

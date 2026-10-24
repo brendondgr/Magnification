@@ -16,7 +16,7 @@ import logging
 
 from .task_generator import generate_scraping_tasks, load_jobs_config
 from .search_targets import normalize_search_locations
-from .type_filter import enforce_job_type, enforce_remote
+from .type_filter import enforce_fetched_linkedin, enforce_job_type, enforce_remote
 from .concurrent_scraper import JobSpyScraper
 from .data_processor import process_scraped_jobs, get_job_statistics
 from .job_filter import filter_jobs, filter_and_mark_jobs, load_filter_config, apply_title_filter
@@ -382,6 +382,28 @@ def execute_full_scraping_workflow(
                         'passed_title_filter': 0,
                         'fetched': 0
                     }
+
+            # Step 4.5: LinkedIn doesn't reliably apply the job-type / remote filters, and its
+            # listings only now have descriptions to check them against (see type_filter.py).
+            processed_jobs, li_type_dropped, li_remote_dropped = enforce_fetched_linkedin(
+                processed_jobs, job_type, strict_job_type)
+            if li_type_dropped or li_remote_dropped:
+                totals['type_dropped'] += li_type_dropped
+                totals['remote_dropped'] += li_remote_dropped
+                results['steps']['type_filter'] = {
+                    'job_type_dropped': totals['type_dropped'],
+                    'remote_dropped': totals['remote_dropped'],
+                }
+                update_progress('fetching_descriptions', 88, {
+                    'message': (f'{iter_tag}LinkedIn re-check dropped {li_type_dropped} not {job_type or "matching"}'
+                                f' and {li_remote_dropped} not remote · {len(processed_jobs)} remaining'),
+                    'jobs_found': totals['raw'],
+                    'jobs_saved': totals['stored'],
+                })
+                logger.info(f"  LinkedIn re-check dropped {li_type_dropped} (job type) + {li_remote_dropped} (remote)")
+            if not processed_jobs:
+                logger.info(f"{iter_tag}No jobs remain after the LinkedIn re-check this pass.")
+                return [], pass_raw, []
 
             # Step 5: Save new jobs to database. Every job remaining here already passed the
             # in-batch dedup (step 3) and the database dedup (step 3.5), so no per-job

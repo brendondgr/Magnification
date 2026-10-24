@@ -7,13 +7,16 @@ silently ignores the job type and remote filters and returns full-time and on-si
 functions re-apply both filters to the raw results using the ``job_type`` and ``is_remote`` fields
 JobSpy returns, plus text cues for listings whose board didn't say.
 
-LinkedIn applies both filters server-side even with ``hours_old`` (``f_JT`` / ``f_WT``), and its
-results arrive with no description and often no job type, so a LinkedIn listing is only dropped when
-it explicitly carries a different job type; it is never dropped on the remote rule (JobSpy guesses
-LinkedIn's ``is_remote`` from text it doesn't have yet).
+LinkedIn listings arrive with no description and usually no job type, so they can't be judged on
+the raw results. JobSpy does send LinkedIn the filters (``f_JT`` / ``f_WT``), but the first live
+Part-Time run showed they don't hold: under half of the LinkedIn listings it kept were part-time,
+and most were neither local nor remote. So LinkedIn gets two passes:
 
-They run on raw JobSpy records, before dedup, so a dropped listing costs no LinkedIn fetch or
-analysis.
+1. On the raw results (``trust_server=True``), before dedup, a LinkedIn listing is only dropped when
+   it explicitly carries a different job type — everything else costs nothing downstream.
+2. After its description is fetched, :func:`enforce_fetched_linkedin` re-checks it with no trust: it
+   must show the job type (board type or text cue), and a remote target's listing must say remote.
+   Listings whose description couldn't be fetched are kept, since there is nothing to judge.
 """
 
 import math
@@ -73,12 +76,12 @@ def _text(job: Dict[str, Any], *fields: str) -> str:
     return " ".join(str(job.get(f) or "") for f in fields if not _missing(job.get(f)))
 
 
-def matches_job_type(job: Dict[str, Any], job_type: str) -> bool:
+def matches_job_type(job: Dict[str, Any], job_type: str, trust_server: bool = True) -> bool:
     """True when the listing is ``job_type``: by the board's type, else by its title/description."""
     types = _types(job)
     if types:
         return job_type in types
-    if _server_filtered(job):
+    if trust_server and _server_filtered(job):
         return True
     cue = _TYPE_CUES.get(job_type)
     return bool(cue and cue.search(_text(job, "title", "description")))
@@ -105,3 +108,23 @@ def enforce_remote(jobs: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], in
     kept = [j for j in jobs
             if not j.get("target_remote") or _server_filtered(j) or is_remote_listing(j)]
     return kept, len(jobs) - len(kept)
+
+
+def enforce_fetched_linkedin(jobs: List[Dict[str, Any]], job_type: Optional[str],
+                             strict: bool) -> Tuple[List[Dict[str, Any]], int, int]:
+    """Second pass for LinkedIn listings once their descriptions are in (see the module docstring).
+
+    Other boards' listings, and LinkedIn listings with no description, pass through untouched.
+    Returns ``(kept, job_type_dropped, remote_dropped)``.
+    """
+    kept, type_dropped, remote_dropped = [], 0, 0
+    for job in jobs:
+        if not _server_filtered(job) or not str(job.get("description") or "").strip():
+            kept.append(job)
+        elif job_type and strict and not matches_job_type(job, job_type, trust_server=False):
+            type_dropped += 1
+        elif job.get("target_remote") and not is_remote_listing(job):
+            remote_dropped += 1
+        else:
+            kept.append(job)
+    return kept, type_dropped, remote_dropped
