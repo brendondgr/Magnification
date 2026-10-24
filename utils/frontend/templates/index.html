@@ -74,6 +74,8 @@
   ::view-transition-new(root){animation:jf-fade var(--dur-base) var(--ease-out) both}
 
   @media (max-width:880px){ [data-desk]{display:none !important;} }
+  /* Phones: the workspace switcher takes the wordmark's place in the header. */
+  @media (max-width:880px){ [data-wordmark]{display:none !important;} [data-wsswitch]{max-width:128px !important;} }
   @media (min-width:881px){ [data-mob]{display:none !important;} }
 
   /* ============================================================================
@@ -246,11 +248,18 @@
       <div style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px;background:#F7F6F5;border:1px solid var(--border);overflow:hidden">
         <img src="/static/img/magnify.svg" alt="" width="30" height="32" style="display:block;width:auto;height:30px">
       </div>
-      <div style="display:flex;flex-direction:column;line-height:1">
+      <div data-wordmark="" style="display:flex;flex-direction:column;line-height:1">
         <span style="font:700 18px/1 var(--font-head);letter-spacing:-.01em">Magnification</span>
         <span style="font:500 10px/1.4 var(--font-mono);color:var(--muted);letter-spacing:.14em;text-transform:uppercase;margin-top:3px">Track · Apply · Land</span>
       </div>
     </div>
+
+    <!-- Workspace switcher: every view shows the active workspace, so it lives in the header (desktop and phone). -->
+    <button onclick="{{ openWorkspaces }}" data-wsswitch="" aria-haspopup="dialog" aria-expanded="{{ wsExpanded }}" aria-label="{{ wsSwitchLabel }}" title="Switch workspace" style="{{ wsSwitchStyle }}" style-hover="background:var(--surface2);border-color:var(--border2)" style-active="transform:scale(.97)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="flex:0 0 auto;color:var(--accent-text)" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
+      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ wsActiveName }}</span>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" style="flex:0 0 auto;color:var(--muted)" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </button>
 
     <nav data-desk="" style="display:flex;gap:4px;margin-left:14px">
       <sc-for list="{{ navTabs }}" as="t" hint-placeholder-count="2">
@@ -469,6 +478,9 @@
                   <span style="flex:1;min-width:0;display:flex;align-items:center;gap:5px;font:500 12px/1 var(--font-mono);color:var(--muted);padding:6px 9px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:7px">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                     <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ job.location }}</span>
+                    <sc-if value="{{ job.hasWorkTags }}" hint-placeholder-val="">
+                      <span style="flex:0 0 auto;color:var(--accent-text);font-weight:600">· {{ job.workTags }}</span>
+                    </sc-if>
                   </span>
                   <span style="flex:0 0 auto;font:600 12px/1 var(--font-mono);color:{{ job.compensationColor }};padding:6px 9px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:7px;white-space:nowrap">{{ job.compensation }}</span>
                 </div>
@@ -601,6 +613,9 @@
                   <span style="flex:1;min-width:0;display:flex;align-items:center;gap:5px;font:500 12px/1 var(--font-mono);color:var(--muted);padding:6px 9px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:7px">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                     <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ job.location }}</span>
+                    <sc-if value="{{ job.hasWorkTags }}" hint-placeholder-val="">
+                      <span style="flex:0 0 auto;color:var(--accent-text);font-weight:600">· {{ job.workTags }}</span>
+                    </sc-if>
                   </span>
                   <span style="flex:0 0 auto;font:600 12px/1 var(--font-mono);color:{{ job.compensationColor }};padding:6px 9px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:7px;white-space:nowrap">{{ job.compensation }}</span>
                 </div>
@@ -1009,6 +1024,82 @@
     </aside>
   </sc-if>
 
+  <!-- ============ WORKSPACE SWITCHER (docs/plans/workspaces-multi-profile.md) ============ -->
+  <sc-if value="{{ wsOpen }}" hint-placeholder-val="">
+    <div onclick="{{ closeWorkspaces }}" style="position:fixed;inset:0;z-index:68;background:rgba(0,0,0,.32);animation:{{ wsScrimAnim }}"></div>
+    <div data-overlay="workspace" role="dialog" aria-modal="true" aria-labelledby="ws-title" style="position:fixed;top:74px;left:16px;z-index:69;width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 90px);overflow-y:auto;background:var(--surface);color:var(--text);border:var(--bw) solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;display:flex;flex-direction:column;gap:14px;animation:{{ wsAnim }}">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="flex:1;min-width:0">
+          <h2 id="ws-title" style="margin:0;font:600 var(--step-h2)/1.2 var(--font-head)">{{ wsTitle }}</h2>
+          <div style="margin-top:4px;font:400 12px/1.4 var(--font-body);color:var(--muted)">{{ wsSubtitle }}</div>
+        </div>
+        <button onclick="{{ closeWorkspaces }}" aria-label="Close" style="display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 auto;background:transparent;border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)" style-hover="background:var(--surface2)" style-active="transform:scale(.9)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <sc-if value="{{ wsMenuView }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <sc-for list="{{ wsItems }}" as="w" hint-placeholder-count="2">
+            <button onclick="{{ w.onSelect }}" aria-current="{{ w.current }}" style="{{ w.style }}" style-hover="border-color:var(--accent);background:var(--surface2)" style-active="transform:scale(.99)">
+              <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;text-align:left">
+                <span style="font:600 14px/1.2 var(--font-body);color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ w.name }}</span>
+                <span style="font:500 11px/1.2 var(--font-mono);color:var(--muted)">{{ w.meta }}</span>
+              </span>
+              <sc-if value="{{ w.isActive }}" hint-placeholder-val="">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" stroke-width="2.8" style="flex:0 0 auto" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </sc-if>
+            </button>
+          </sc-for>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button onclick="{{ openWsCreate }}" style="flex:1;min-width:150px;display:flex;align-items:center;justify-content:center;gap:7px;height:44px;background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;transition:transform var(--dur-fast) var(--ease-soft),filter var(--dur-fast) var(--ease-soft)" style-hover="transform:translateY(-1px);filter:brightness(1.06)" style-active="transform:translateY(0);filter:brightness(.97)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            New workspace
+          </button>
+          <button onclick="{{ manageWorkspaces }}" style="flex:1;min-width:120px;display:flex;align-items:center;justify-content:center;height:44px;background:transparent;color:var(--text);border:var(--bw) solid var(--border2);border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft)" style-hover="background:var(--surface2)">Manage…</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ wsCreateView }}" hint-placeholder-val="">
+        <div>
+          <label for="ws-new-name" style="display:block;font:600 11px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Name</label>
+          <input id="ws-new-name" value="{{ wsNewName }}" oninput="{{ onWsNewName }}" onkeydown="{{ onWsNewKey }}" maxlength="60" placeholder="e.g. Part-Time" style="width:100%;height:44px;padding:0 12px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);font:400 14px/1 var(--font-body);outline:none">
+        </div>
+        <div>
+          <div id="ws-from-label" style="font:600 11px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Start from</div>
+          <div role="group" aria-labelledby="ws-from-label" style="display:flex;flex-wrap:wrap;gap:7px">
+            <sc-for list="{{ wsFromList }}" as="o" hint-placeholder-count="2">
+              <button onclick="{{ o.onSelect }}" aria-pressed="{{ o.pressed }}" style="{{ o.style }}" style-hover="border-color:var(--accent2)">{{ o.label }}</button>
+            </sc-for>
+          </div>
+        </div>
+        <sc-if value="{{ wsHasFrom }}" hint-placeholder-val="">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <sc-for list="{{ wsCopyList }}" as="c" hint-placeholder-count="3">
+              <button onclick="{{ c.onToggle }}" role="checkbox" aria-checked="{{ c.checked }}" style="{{ c.row }}" style-hover="border-color:var(--accent)">
+                <span style="{{ c.chk }}"><sc-if value="{{ c.on }}" hint-placeholder-val=""><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>
+                <div><div style="font:600 13px/1 var(--font-body);color:var(--text)">{{ c.label }}</div><div style="margin-top:4px;font:400 12px/1.3 var(--font-body);color:var(--muted)">{{ c.hint }}</div></div>
+              </button>
+            </sc-for>
+          </div>
+        </sc-if>
+        <button onclick="{{ toggleWsNewDaily }}" role="checkbox" aria-checked="{{ wsNewDailyChecked }}" style="{{ wsNewDailyRow }}" style-hover="border-color:var(--accent)">
+          <span style="{{ wsNewDailyChk }}"><sc-if value="{{ wsNewDaily }}" hint-placeholder-val=""><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>
+          <div><div style="font:600 13px/1 var(--font-body);color:var(--text)">Include in the daily search</div><div style="margin-top:4px;font:400 12px/1.3 var(--font-body);color:var(--muted)">Runs after the workspaces above it, once a day</div></div>
+        </button>
+        <p style="margin:0;font:400 12px/1.5 var(--font-body);color:var(--muted)">Jobs, the tracker and documents always start empty. After creating it you'll switch to it and set up its search.</p>
+        <sc-if value="{{ wsStatus }}" hint-placeholder-val="">
+          <div role="alert" style="font:500 12px/1.4 var(--font-body);color:var(--danger)">{{ wsStatus }}</div>
+        </sc-if>
+        <div style="display:flex;gap:8px">
+          <button onclick="{{ wsBackToMenu }}" style="display:flex;align-items:center;justify-content:center;min-width:88px;height:44px;padding:0 14px;background:transparent;color:var(--text);border:var(--bw) solid var(--border2);border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft)" style-hover="background:var(--surface2)">Back</button>
+          <button onclick="{{ createWorkspace }}" aria-busy="{{ wsBusyAttr }}" disabled="{{ wsBusy }}" style="flex:1;display:flex;align-items:center;justify-content:center;height:44px;background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--r-sm);font:600 14px/1 var(--font-body);cursor:pointer;transition:transform var(--dur-fast) var(--ease-soft),filter var(--dur-fast) var(--ease-soft)" style-hover="transform:translateY(-1px);filter:brightness(1.06)" style-active="transform:translateY(0);filter:brightness(.97)">{{ wsCreateLabel }}</button>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
   <!-- ============ OPTIONS PANEL ============ -->
   <sc-if value="{{ optionsOpen }}" hint-placeholder-val="">
     <div onclick="{{ closeOptions }}" style="position:fixed;inset:0;z-index:66;background:rgba(0,0,0,.5);animation:{{ optionsScrimAnim }}"></div>
@@ -1019,7 +1110,7 @@
         </div>
         <div style="flex:1;min-width:0">
           <h2 style="margin:0;font:600 var(--step-h2)/1.15 var(--font-head)">Options</h2>
-          <div style="margin-top:4px;font:400 12px/1 var(--font-body);color:var(--muted)">Decision model, LLM endpoint &amp; recommendation runtime</div>
+          <div style="margin-top:4px;font:400 12px/1 var(--font-body);color:var(--muted)">Decision model, LLM endpoint, runtime &amp; workspaces</div>
         </div>
         <button onclick="{{ closeOptions }}" style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;background:transparent;border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)" style-hover="background:var(--surface2)" style-active="transform:scale(.9)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
@@ -1030,6 +1121,7 @@
         <button onclick="{{ setOptTabDecision }}" style="{{ optDecisionTabStyle }}" style-hover="background:var(--surface2);color:var(--text)">Decision Model</button>
         <button onclick="{{ setOptTabLlm }}" style="{{ optLlmTabStyle }}" style-hover="background:var(--surface2);color:var(--text)">LLM Endpoint</button>
         <button onclick="{{ setOptTabRuntime }}" style="{{ optRtTabStyle }}" style-hover="background:var(--surface2);color:var(--text)">Runtime</button>
+        <button onclick="{{ setOptTabWorkspaces }}" style="{{ optWsTabStyle }}" style-hover="background:var(--surface2);color:var(--text)">Workspaces</button>
       </div>
 
       <div style="flex:1;overflow-y:auto;padding:22px 26px;display:flex;flex-direction:column;gap:18px">
@@ -1202,6 +1294,44 @@
             </sc-for>
           </div>
           <button onclick="{{ saveRuntimeOptions }}" style="{{ saveRuntimeStyle }}" style-hover="transform:translateY(-1px);filter:brightness(1.06)" style-active="transform:translateY(0);filter:brightness(.97)">Save Runtime Settings</button>
+        </sc-if>
+
+        <!-- WORKSPACES TAB -->
+        <sc-if value="{{ optTabWorkspaces }}" hint-placeholder-val="">
+          <p style="margin:0;font:400 12px/1.5 var(--font-body);color:var(--muted)">Each workspace is a separate search with its own jobs, profile, tracker, search settings and document guidance. The daily search runs every workspace that has it on, top to bottom. Removing one moves its folder to <code>data/workspaces/.trash</code>; nothing is deleted.</p>
+          <sc-for list="{{ wsRows }}" as="w" hint-placeholder-count="2">
+            <div style="display:flex;flex-direction:column;gap:10px;padding:13px;background:var(--bg);border:var(--bw) solid {{ w.border }};border-radius:var(--r-sm)">
+              <div style="display:flex;align-items:center;gap:8px">
+                <input value="{{ w.draft }}" oninput="{{ w.onDraft }}" onblur="{{ w.onRename }}" onkeydown="{{ w.onKey }}" maxlength="60" aria-label="{{ w.nameLabel }}" style="flex:1;min-width:0;height:44px;padding:0 12px;background:var(--surface);border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);font:600 14px/1 var(--font-body);outline:none">
+                <sc-if value="{{ w.isActive }}" hint-placeholder-val="">
+                  <span style="flex:0 0 auto;font:700 10px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text);border:var(--bw) solid var(--accent);padding:5px 7px;border-radius:6px">Active</span>
+                </sc-if>
+              </div>
+              <div style="font:500 11px/1.4 var(--font-mono);color:var(--muted)">{{ w.meta }}</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button onclick="{{ w.onToggleDaily }}" role="switch" aria-checked="{{ w.dailyChecked }}" style="{{ w.dailyStyle }}" style-hover="border-color:var(--accent)">
+                  <span style="{{ w.dailyChk }}"><sc-if value="{{ w.daily }}" hint-placeholder-val=""><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>
+                  Daily search
+                </button>
+                <button onclick="{{ w.onUp }}" aria-disabled="{{ w.upDisabled }}" aria-label="{{ w.upLabel }}" style="{{ w.upStyle }}" style-hover="background:var(--surface2)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                </button>
+                <button onclick="{{ w.onDown }}" aria-disabled="{{ w.downDisabled }}" aria-label="{{ w.downLabel }}" style="{{ w.downStyle }}" style-hover="background:var(--surface2)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <sc-if value="{{ w.canSwitch }}" hint-placeholder-val="">
+                  <button onclick="{{ w.onSwitch }}" style="{{ w.textBtn }}" style-hover="background:var(--surface2)">Switch to</button>
+                </sc-if>
+                <sc-if value="{{ w.canRemove }}" hint-placeholder-val="">
+                  <button onclick="{{ w.onRemove }}" aria-label="{{ w.removeLabel }}" style="{{ w.removeBtn }}" style-hover="background:color-mix(in srgb,var(--danger) 12%,transparent)">Remove</button>
+                </sc-if>
+              </div>
+            </div>
+          </sc-for>
+          <button onclick="{{ openWsCreateFromOptions }}" style="display:flex;align-items:center;justify-content:center;gap:7px;height:44px;background:transparent;color:var(--text);border:var(--bw) dashed var(--border2);border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft)" style-hover="background:var(--surface2)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            New workspace
+          </button>
         </sc-if>
 
         <sc-if value="{{ optStatus }}" hint-placeholder-val="">
@@ -1458,8 +1588,29 @@
                 </div>
               </sc-if>
               <div style="margin-top:12px">
-                <label style="display:block;font:600 12px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">City / Remote — optional</label>
-                <input value="{{ location }}" oninput="{{ onLocation }}" placeholder="e.g. Remote, New York…" style="width:100%;height:42px;padding:0 12px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);font:400 14px/1 var(--font-body);outline:none">
+                <label for="loc-draft" style="display:block;font:600 12px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Locations — optional</label>
+                <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:8px">
+                  <button onclick="{{ toggleRemoteTarget }}" aria-pressed="{{ remotePressed }}" style="{{ remoteChipStyle }}" style-hover="border-color:var(--accent2)">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 9l9-6 9 6v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"></path><polyline points="9 21 9 12 15 12 15 21"></polyline></svg>
+                    Remote
+                  </button>
+                  <sc-for list="{{ locChips }}" as="l" hint-placeholder-count="1">
+                    <span style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--accent);color:var(--accent-ink);border-radius:99px;font:600 12px/1 var(--font-body);animation:jf-pop var(--dur-base) var(--ease-out)">
+                      {{ l.label }}
+                      <button onclick="{{ l.onRemove }}" aria-label="{{ l.removeLabel }}" style="display:flex;background:none;border:none;color:var(--accent-ink);cursor:pointer;padding:0;opacity:.7;transition:opacity var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)" style-hover="opacity:1;transform:scale(1.15)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg></button>
+                    </span>
+                  </sc-for>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center">
+                  <input id="loc-draft" value="{{ locDraft }}" oninput="{{ onLocDraft }}" onkeydown="{{ onLocKey }}" placeholder="City, e.g. Tallahassee, FL" style="flex:1 1 180px;min-width:0;height:42px;padding:0 12px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);font:400 14px/1 var(--font-body);outline:none">
+                  <div role="group" aria-label="Search radius" style="display:flex;gap:4px">
+                    <sc-for list="{{ locDistances }}" as="d" hint-placeholder-count="4">
+                      <button onclick="{{ d.onSelect }}" aria-pressed="{{ d.pressed }}" style="{{ d.style }}" style-hover="border-color:var(--accent2)">{{ d.label }}</button>
+                    </sc-for>
+                  </div>
+                  <button onclick="{{ addLocTarget }}" style="height:42px;padding:0 14px;background:transparent;color:var(--text);border:var(--bw) solid var(--border2);border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft)" style-hover="background:var(--surface2)">Add</button>
+                </div>
+                <div style="margin-top:7px;font:400 11px/1.4 var(--font-body);color:var(--muted)">Each location (and Remote) runs as its own search. Leave empty to search anywhere in the countries above.</div>
               </div>
             </div>
 
@@ -1478,6 +1629,12 @@
                     <button onclick="{{ jt.onSelect }}" style="{{ jt.style }}" style-hover="border-color:var(--accent2)">{{ jt.label }}</button>
                   </sc-for>
                 </div>
+                <sc-if value="{{ jobTypeSet }}" hint-placeholder-val="">
+                  <button onclick="{{ toggleStrictJobType }}" role="checkbox" aria-checked="{{ strictChecked }}" style="{{ strictRow }};margin-top:10px" style-hover="border-color:var(--accent)">
+                    <span style="{{ strictChk }}"><sc-if value="{{ strictJobType }}" hint-placeholder-val=""><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>
+                    <div><div style="font:600 13px/1.2 var(--font-body);color:var(--text)">Only keep {{ jobTypeLabel }} listings</div><div style="margin-top:4px;font:400 11px/1.4 var(--font-body);color:var(--muted)">Indeed ignores the job type on recent-postings searches; this drops what slips through</div></div>
+                  </button>
+                </sc-if>
               </div>
             </div>
 
@@ -1913,7 +2070,9 @@ class Component extends DCLogic {
       filterOpen:false, fltKeywords:[], fltKwDraft:'', fltScopes:{title:true,description:true},
       fltBefore:'', fltMinMatch:0, fltUnscored:false, fltIndustries:{},
       fltFacets:null, fltPreview:null, fltPreviewBusy:false, fltSavedBusy:false,
-      terms:['Software Engineer'], location:'Remote', ageIndex:0, countryQuery:'',
+      terms:['Software Engineer'], location:'', ageIndex:0, countryQuery:'',
+      // Search targets (jobs_config.search_locations): each runs as its own search.
+      searchLocations:[], locDraft:'', locDistance:25, strictJobType:false,
       sites:{Indeed:true,LinkedIn:true,Glassdoor:false,ZipRecruiter:false,Google:true},
       groups:[], maxResults:25, maxIterations:1, useLLM:true, fromProfile:false,
       countries:{USA:true}, jobType:'', genBusy:false,
@@ -1941,6 +2100,10 @@ class Component extends DCLogic {
            edit:{cover_letter:null, resume:null},
            refine:{cover_letter:'', resume:''},
            feed:{cover_letter:[], resume:[]}, pdf:{cover_letter:{}, resume:{}}},
+      // ---- Workspaces (separate searches, each with its own database) ----
+      workspaces:[], wsActive:'', wsOpen:false, wsView:'menu', wsStatus:'', wsBusy:false,
+      wsNewName:'', wsFrom:'', wsCopy:{profile:true,search:false,guidance:true}, wsNewDaily:true,
+      wsNameDrafts:{},
       // ---- Options panel ----
       optionsOpen:false, optionsTab:'decision', optBusy:false, optStatus:'', llmTest:null,
       decision:{model_path:'',server_binary:'',base_url:'',host:'127.0.0.1',port:13375,device:'gpu',ctx:16384,ubatch:8192,parallel:1,threads:0,env:{},idle_shutdown_min:15,startup_timeout:120,request_timeout:300},
@@ -2011,7 +2174,7 @@ class Component extends DCLogic {
   // the page behind is scroll-locked.
   _overlayOpen(){
     const s=this.state;
-    return !!(s.selectedId!=null || s.profileOpen || s.optionsOpen ||
+    return !!(s.selectedId!=null || s.profileOpen || s.optionsOpen || s.wsOpen ||
               (s.app && s.app.open) || s.findOpen || s.filterOpen || s.analyzeOpen ||
               s.matchInfoId!=null);
   }
@@ -2025,6 +2188,7 @@ class Component extends DCLogic {
     if(name==='detail') this.closeWithExit('detail',()=>this.setState({selectedId:null}));
     else if(name==='profile') this.closeProfile();
     else if(name==='options') this.closeOptions();
+    else if(name==='workspace') this.closeWorkspaces();
     else if(name==='apply') this.closeApply();
     else if(name==='find') this.closeFind();
     else if(name==='filter') this.closeFilter();
@@ -2056,6 +2220,7 @@ class Component extends DCLogic {
   componentDidMount(){
     this.loadJobs();
     this.loadFavorites();
+    this.loadWorkspaces().then(()=>this._afterWorkspaceSwitch());
     this._keyHandler=(e)=>{
       const root=this._topOverlay(); if(!root) return;
       if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); this.closeOverlay(root.getAttribute('data-overlay')); return; }
@@ -2212,6 +2377,7 @@ class Component extends DCLogic {
       id:j.id, title:j.title||'', company:j.company||'', location:j.location||'',
       compensation:this.payLabel(j.compensation), industry:j.industry||'', site:this.siteLabel(j.site),
       link:j.link||'', description:j.description||'', ignore:j.ignore?1:0, saved:j.saved?1:0,
+      jobType:j.job_type||'', isRemote:j.is_remote===true,
       daysAgo:this.daysAgoFrom(j.created_at), createdAt:j.created_at||null,
       analysis, match,
       statuses, applied:this.deriveApplied({statuses}), column:this.deriveColumn({statuses})
@@ -2481,7 +2647,8 @@ class Component extends DCLogic {
     else { Object.assign(countriesObj, this.state.countries); }
     this.setState({
       terms:terms.slice(), groups, fromProfile,
-      location:c.location||'', maxResults:c.results_wanted||this.state.maxResults,
+      location:c.location||'', searchLocations:this.targetsFromConfig(c), strictJobType:!!c.strict_job_type,
+      maxResults:c.results_wanted||this.state.maxResults,
       maxIterations:c.max_iterations||this.state.maxIterations,
       ageIndex:this.hoursToAgeIndex(c.hours_old||24), sites:sitesObj,
       countries:countriesObj, jobType:c.job_type||'',
@@ -2489,6 +2656,115 @@ class Component extends DCLogic {
     });
   }
   countriesToConfig(){ return Object.keys(this.state.countries).filter(k=>this.state.countries[k]); }
+  // ---------- Search targets (Find Jobs → Locations) ----------
+  // A config saved before search_locations existed carries one `location` string: "Remote"
+  // becomes the Remote target, anything else a 25-mile radius around that place.
+  targetsFromConfig(c){
+    const out=[];
+    if(Array.isArray(c.search_locations)&&c.search_locations.length){
+      c.search_locations.forEach(t=>{
+        if(t&&t.remote){ if(!out.some(x=>x.remote)) out.push({remote:true}); }
+        else if(t&&String(t.location||'').trim()){ out.push({location:String(t.location).trim(),distance:+t.distance||25}); }
+      });
+      return out;
+    }
+    const legacy=String(c.location||'').trim();
+    if(!legacy) return out;
+    return legacy.toLowerCase()==='remote' ? [{remote:true}] : [{location:legacy,distance:25}];
+  }
+  addLocTarget(){
+    const loc=(this.state.locDraft||'').replace(/\s+/g,' ').trim();
+    if(!loc) return;
+    this.setState(st=>{
+      const rest=st.searchLocations.filter(t=>t.remote||t.location.toLowerCase()!==loc.toLowerCase());
+      return {searchLocations:rest.concat([{location:loc,distance:st.locDistance}]),locDraft:''};
+    });
+  }
+  removeLocTarget(i){ this.setState(st=>({searchLocations:st.searchLocations.filter((_,k)=>k!==i)})); }
+  toggleRemoteTarget(){
+    this.setState(st=>({searchLocations:st.searchLocations.some(t=>t.remote)
+      ? st.searchLocations.filter(t=>!t.remote) : [{remote:true}].concat(st.searchLocations)}));
+  }
+
+  // ---------- Workspaces (docs/plans/workspaces-multi-profile.md) ----------
+  // Each workspace is a separate search with its own database. The server keeps which one is
+  // active, so a switch reloads the page and every view comes back from the new workspace.
+  loadWorkspaces(){
+    return fetch('/api/workspaces').then(r=>r.json()).then(d=>{ if(d&&d.success) this._setWorkspaces(d); })
+      .catch(e=>console.error(e));
+  }
+  _setWorkspaces(d){
+    const drafts={}; (d.workspaces||[]).forEach(w=>{ drafts[w.slug]=w.name; });
+    this.setState({workspaces:d.workspaces||[], wsActive:d.active||'', wsNameDrafts:drafts});
+  }
+  _wsName(slug){ const w=(this.state.workspaces||[]).find(x=>x.slug===slug); return w?w.name:slug; }
+  // After a switch-reload: say where we are, and open Find Jobs for a brand-new workspace.
+  _afterWorkspaceSwitch(){
+    let flag=null;
+    try{ flag=sessionStorage.getItem('magnify.wsSwitched'); sessionStorage.removeItem('magnify.wsSwitched'); }catch(_){ }
+    if(!flag) return;
+    this.showToast('Switched to '+this._wsName(this.state.wsActive));
+    this.announce('Now in the '+this._wsName(this.state.wsActive)+' workspace');
+    if(flag==='find') this.openFind();
+  }
+  openWorkspaces(){ this._cancelExit(); this.setState({wsOpen:true,wsView:'menu',wsStatus:''}); this.loadWorkspaces(); }
+  closeWorkspaces(){ this.closeWithExit('workspace',()=>this.setState({wsOpen:false})); }
+  async switchWorkspace(slug, then){
+    if(slug===this.state.wsActive){ this.closeWorkspaces(); return true; }
+    try{
+      const res=await fetch('/api/workspaces/'+encodeURIComponent(slug)+'/activate',{method:'POST'});
+      const d=await res.json();
+      if(!res.ok||!d.success){ this.showToast(d.message||'Could not switch workspace'); return false; }
+      try{ sessionStorage.setItem('magnify.wsSwitched', then||'1'); }catch(_){ }
+      window.location.reload();
+      return true;
+    }catch(e){ console.error(e); this.showToast('Could not switch workspace'); return false; }
+  }
+  openWsCreate(){
+    this._cancelExit();
+    this.setState({wsOpen:true,wsView:'create',wsNewName:'',wsFrom:this.state.wsActive,
+      wsCopy:{profile:true,search:false,guidance:true},wsNewDaily:true,wsStatus:'',wsBusy:false});
+  }
+  async createWorkspace(){
+    const s=this.state, name=(s.wsNewName||'').trim();
+    if(s.wsBusy) return;
+    if(!name){ this.setState({wsStatus:'Give the workspace a name.'}); return; }
+    this.setState({wsBusy:true,wsStatus:''});
+    try{
+      const body={name,daily_search:!!s.wsNewDaily};
+      if(s.wsFrom){ body.clone_from=s.wsFrom; body.copy=s.wsCopy; }
+      const res=await fetch('/api/workspaces',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const d=await res.json();
+      if(!res.ok||!d.success){ this.setState({wsBusy:false,wsStatus:d.message||'Could not create the workspace.'}); return; }
+      this._setWorkspaces(d);
+      if(!(await this.switchWorkspace(d.workspace.slug,'find'))) this.setState({wsBusy:false,wsView:'menu'});
+    }catch(e){ console.error(e); this.setState({wsBusy:false,wsStatus:'Could not create the workspace.'}); }
+  }
+  async updateWorkspace(slug, patch){
+    try{
+      const res=await fetch('/api/workspaces/'+encodeURIComponent(slug),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)});
+      const d=await res.json();
+      if(!res.ok||!d.success){ this.showToast(d.message||'Could not update the workspace'); this.loadWorkspaces(); return; }
+      this._setWorkspaces(d);
+    }catch(e){ console.error(e); this.showToast('Could not update the workspace'); }
+  }
+  renameWorkspace(slug){
+    const w=(this.state.workspaces||[]).find(x=>x.slug===slug); if(!w) return;
+    const name=String((this.state.wsNameDrafts||{})[slug]||'').trim();
+    if(!name){ this.setState(st=>({wsNameDrafts:Object.assign({},st.wsNameDrafts,{[slug]:w.name})})); return; }
+    if(name!==w.name) this.updateWorkspace(slug,{name});
+  }
+  async removeWorkspace(slug){
+    const name=this._wsName(slug);
+    if(!window.confirm('Remove the "'+name+'" workspace? Its jobs, profile and settings move to data/workspaces/.trash — nothing is deleted.')) return;
+    try{
+      const res=await fetch('/api/workspaces/'+encodeURIComponent(slug),{method:'DELETE'});
+      const d=await res.json();
+      if(!res.ok||!d.success){ this.showToast(d.message||'Could not remove the workspace'); return; }
+      this._setWorkspaces(d);
+      this.showToast('Removed '+name);
+    }catch(e){ console.error(e); this.showToast('Could not remove the workspace'); }
+  }
   addCountry(name){ this.setState(st=>({countries:Object.assign({},st.countries,{[name]:true}),countryQuery:''})); }
   removeCountry(name){ this.setState(st=>{ const c=Object.assign({},st.countries); delete c[name]; return {countries:c}; }); }
   configToSave(){
@@ -2500,9 +2776,12 @@ class Component extends DCLogic {
       hours_old:Component.AGE_HOURS[s.ageIndex],
       results_wanted:s.maxResults,
       max_iterations:s.maxIterations,
-      location:s.location.trim(),
+      // search_locations replaces the legacy single location string.
+      location:'',
+      search_locations:s.searchLocations.map(t=>t.remote?{remote:true}:{location:t.location,distance:t.distance}),
       countries:this.countriesToConfig(),
       job_type:s.jobType||null,
+      strict_job_type:!!(s.jobType&&s.strictJobType),
       use_llm:s.useLLM
     });
   }
@@ -3081,7 +3360,11 @@ class Component extends DCLogic {
     try{ localStorage.setItem('magnify.theme',theme); }catch(e){}
     this.setState({theme});
   }
-  openOptions(){ this._cancelExit(); this.setState({optionsOpen:true,optStatus:'',llmTest:null}); this.loadOptions(); }
+  openOptions(tab){
+    this._cancelExit();
+    this.setState(Object.assign({optionsOpen:true,optStatus:'',llmTest:null}, tab?{optionsTab:tab}:{}));
+    this.loadOptions(); this.loadWorkspaces();
+  }
   closeOptions(){ this.closeWithExit('options',()=>this.setState({optionsOpen:false})); }
   async loadOptions(){
     this.setState({optLoading:true});
@@ -3161,7 +3444,11 @@ class Component extends DCLogic {
     // Card edge: ignored (danger) outranks favorite (accent), which outranks the plain border.
     const edge=j.ignore?'var(--danger)':(fav?'var(--accent)':'var(--border)');
     const iconBtn='display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 auto;border-radius:var(--r-sm);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft);border:var(--bw) solid var(--border2);background:transparent;color:var(--muted)';
+    // What the board said about the listing, shown after the location: only the two
+    // signals a search can ask for (remote, part-time), never the full-time default.
+    const workTags=[(j.isRemote&&!/remote/i.test(j.location||''))?'Remote':'', /(^|, )parttime(,|$)/.test(j.jobType||'')?'Part-time':''].filter(Boolean).join(' · ');
     return Object.assign({},j,{
+      hasWorkTags:!!workTags, workTags,
       hasMatch:j.match!=null,
       hasIndustry:!!industry,
       industryLabel:industry,
@@ -3534,6 +3821,57 @@ class Component extends DCLogic {
       : kind+' '+(enterDur||'var(--dur-slow)')+' var(--ease-out)';
     const scrimAnim=(key)=> ovAnim(key,'jf-fade','var(--dur-base)');
 
+    // ---- Workspaces: header switcher, switch/create popover, Options → Workspaces ----
+    const wsList=s.workspaces||[];
+    const wsActiveName=this._wsName(s.wsActive)||'Workspace';
+    const chipStyle=(on)=>'display:flex;align-items:center;gap:6px;padding:7px 12px;min-height:34px;border-radius:99px;cursor:pointer;font:600 12px/1 var(--font-body);transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft);border:var(--bw) solid '+(on?'var(--accent2)':'var(--border)')+';background:'+(on?'var(--accent2)':'var(--bg)')+';color:'+(on?'#fff':'var(--text)');
+    const wsIconBtn=(off)=>'display:flex;align-items:center;justify-content:center;width:36px;height:36px;flex:0 0 auto;background:transparent;border:var(--bw) solid var(--border);border-radius:var(--r-sm);color:var(--text);transition:background-color var(--dur-fast) var(--ease-soft);cursor:'+(off?'default':'pointer')+';opacity:'+(off?'.35':'1');
+    const wsMeta=(w)=>(w.job_count+' job'+(w.job_count===1?'':'s'))+(w.daily_search?' · daily':'');
+    const wsItems=wsList.map(w=>{ const on=w.slug===s.wsActive; return {
+      name:w.name, meta:wsMeta(w), isActive:on, current:on?'true':'false',
+      onSelect:()=>this.switchWorkspace(w.slug),
+      style:'display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:10px 12px;border-radius:var(--r-sm);cursor:pointer;color:var(--text);transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft);background:'+(on?'var(--surface2)':'var(--bg)')+';border:var(--bw) solid '+(on?'var(--accent)':'var(--border)')
+    }; });
+    const wsFromList=[{slug:'',name:'Blank'}].concat(wsList).map(w=>{ const on=(s.wsFrom||'')===w.slug; return {
+      label:w.name, pressed:on?'true':'false', style:chipStyle(on), onSelect:()=>this.setState({wsFrom:w.slug}) }; });
+    const wsCopyList=[
+      ['profile','Candidate profile','Résumé, skills, interests, keyword groups and blocklists'],
+      ['search','Search settings','Terms, locations, job type, sites and keyword filters'],
+      ['guidance','Document guidance','How cover letters and résumés are written'],
+    ].map(([key,label,hint])=>{ const on=!!(s.wsCopy||{})[key]; return {label,hint,on,checked:on?'true':'false',
+      row:toggleRow(on), chk:toggleChk(on),
+      onToggle:()=>this.setState(st=>({wsCopy:Object.assign({},st.wsCopy,{[key]:!st.wsCopy[key]})})) }; });
+    const wsRows=wsList.map((w,i)=>{ const on=w.slug===s.wsActive, first=i===0, last=i===wsList.length-1;
+      const ld=w.last_daily;
+      return {
+        draft:(s.wsNameDrafts||{})[w.slug]!=null?s.wsNameDrafts[w.slug]:w.name,
+        onDraft:(e)=>{ const v=e.target.value; this.setState(st=>({wsNameDrafts:Object.assign({},st.wsNameDrafts,{[w.slug]:v})})); },
+        onRename:()=>this.renameWorkspace(w.slug),
+        onKey:(e)=>{ if(e.key==='Enter'){ e.preventDefault(); e.target.blur(); } },
+        nameLabel:'Name of the '+w.name+' workspace', isActive:on,
+        border:on?'var(--accent)':'var(--border)',
+        meta:wsMeta(w)+' · '+(ld?('last daily search '+ld.date+' ('+String(ld.status||'').replace(/_/g,' ')+')'):'no daily search yet')+(w.legacy?' · original data':''),
+        daily:!!w.daily_search, dailyChecked:w.daily_search?'true':'false',
+        onToggleDaily:()=>this.updateWorkspace(w.slug,{daily_search:!w.daily_search}),
+        dailyStyle:'display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;background:transparent;border-radius:var(--r-sm);color:var(--text);font:600 12px/1 var(--font-body);cursor:pointer;transition:border-color var(--dur-fast) var(--ease-soft);border:var(--bw) solid '+(w.daily_search?'var(--accent)':'var(--border)'),
+        dailyChk:'width:18px;height:18px;flex:0 0 auto;border-radius:5px;display:flex;align-items:center;justify-content:center;border:2px solid '+(w.daily_search?'var(--accent)':'var(--border2)')+';background:'+(w.daily_search?'var(--accent)':'transparent'),
+        onUp:()=>{ if(!first) this.updateWorkspace(w.slug,{order:i}); }, upDisabled:first?'true':'false', upStyle:wsIconBtn(first), upLabel:'Run '+w.name+' earlier',
+        onDown:()=>{ if(!last) this.updateWorkspace(w.slug,{order:i+2}); }, downDisabled:last?'true':'false', downStyle:wsIconBtn(last), downLabel:'Run '+w.name+' later',
+        canSwitch:!on, onSwitch:()=>this.switchWorkspace(w.slug),
+        textBtn:'display:flex;align-items:center;height:36px;padding:0 12px;background:transparent;border:var(--bw) solid var(--border2);border-radius:var(--r-sm);color:var(--text);font:600 12px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft)',
+        canRemove:!on&&!w.legacy, onRemove:()=>this.removeWorkspace(w.slug), removeLabel:'Remove the '+w.name+' workspace',
+        removeBtn:'display:flex;align-items:center;height:36px;padding:0 12px;margin-left:auto;background:transparent;border:var(--bw) solid var(--danger);border-radius:var(--r-sm);color:var(--danger);font:600 12px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft)'
+      }; });
+
+    // ---- Find Jobs → Locations (search targets) ----
+    const locChips=[];
+    s.searchLocations.forEach((t,i)=>{ if(!t.remote){ const label=t.location+' · '+t.distance+' mi';
+      locChips.push({label,removeLabel:'Remove '+t.location,onRemove:()=>this.removeLocTarget(i)}); } });
+    const remoteOn=s.searchLocations.some(t=>t.remote);
+    const locDistances=[10,25,50,100].map(d=>({label:d+' mi',pressed:s.locDistance===d?'true':'false',
+      style:chipStyle(s.locDistance===d).replace('padding:7px 12px','padding:7px 10px'),onSelect:()=>this.setState({locDistance:d})}));
+    const jobTypeLabel=((Component.JOB_TYPES.find(([v])=>v===s.jobType)||['',''])[1]).toLowerCase();
+
     return {
       rootStyle, toast:s.toast, liveStatus:s.liveStatus||'',
       detailAnim:ovAnim('detail','jf-slide'), detailScrimAnim:scrimAnim('detail'),
@@ -3685,7 +4023,13 @@ class Component extends DCLogic {
       findOpen:s.findOpen, findConfig:s.findView==='config', findProgress:s.findView==='progress',
       closeFind:()=>this.closeFind(), stop:(e)=>e.stopPropagation(),
       terms, termDraft:s.termDraft, onTermDraft:(e)=>this.setState({termDraft:e.target.value}), onTermKey,
-      location:s.location, onLocation:(e)=>this.setState({location:e.target.value}),
+      locChips, locDistances, locDraft:s.locDraft, onLocDraft:(e)=>this.setState({locDraft:e.target.value}),
+      onLocKey:(e)=>{ if(e.key==='Enter'){ e.preventDefault(); this.addLocTarget(); } },
+      addLocTarget:()=>this.addLocTarget(), toggleRemoteTarget:()=>this.toggleRemoteTarget(),
+      remotePressed:remoteOn?'true':'false', remoteChipStyle:chipStyle(remoteOn),
+      jobTypeSet:!!s.jobType, jobTypeLabel, strictJobType:!!s.strictJobType, strictChecked:s.strictJobType?'true':'false',
+      strictRow:toggleRow(!!s.strictJobType), strictChk:toggleChk(!!s.strictJobType),
+      toggleStrictJobType:()=>this.setState(st=>({strictJobType:!st.strictJobType})),
       maxResults:s.maxResults, onMax:(e)=>this.setState({maxResults:+e.target.value}),
       maxIterations:s.maxIterations, onMaxIter:(e)=>this.setState({maxIterations:+e.target.value}),
       ageIndex:s.ageIndex, ageLabel:Component.AGES[s.ageIndex], onAge:(e)=>this.setState({ageIndex:+e.target.value}),
@@ -3763,6 +4107,30 @@ class Component extends DCLogic {
       guidanceStatus:s.guidanceStatus,
       saveGuidance:()=>this.saveGuidance(), resetGuidance:()=>this.resetGuidance(),
 
+      // ---- workspaces ----
+      wsActiveName, wsExpanded:s.wsOpen?'true':'false', wsSwitchLabel:'Workspace: '+wsActiveName+'. Switch workspace',
+      wsSwitchStyle:'display:flex;align-items:center;gap:8px;min-width:0;max-width:220px;height:42px;padding:0 12px;background:transparent;color:var(--text);border:var(--bw) solid var(--border);border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)',
+      openWorkspaces:()=>this.openWorkspaces(), closeWorkspaces:()=>this.closeWorkspaces(),
+      wsOpen:s.wsOpen, wsAnim:ovAnim('workspace','jf-pop','var(--dur-base)'), wsScrimAnim:scrimAnim('workspace'),
+      wsMenuView:s.wsView!=='create', wsCreateView:s.wsView==='create',
+      wsTitle:s.wsView==='create'?'New workspace':'Workspaces',
+      wsSubtitle:s.wsView==='create'?'A separate search with its own jobs, profile and settings':'Each keeps its own jobs, profile, tracker and searches',
+      wsItems, openWsCreate:()=>this.openWsCreate(),
+      manageWorkspaces:()=>this.closeWithExit('workspace',()=>{ this.setState({wsOpen:false}); this.openOptions('workspaces'); }),
+      wsNewName:s.wsNewName, onWsNewName:(e)=>this.setState({wsNewName:e.target.value,wsStatus:''}),
+      onWsNewKey:(e)=>{ if(e.key==='Enter'){ e.preventDefault(); this.createWorkspace(); } },
+      wsFromList, wsHasFrom:!!s.wsFrom, wsCopyList,
+      wsNewDaily:!!s.wsNewDaily, wsNewDailyChecked:s.wsNewDaily?'true':'false',
+      wsNewDailyRow:toggleRow(!!s.wsNewDaily), wsNewDailyChk:toggleChk(!!s.wsNewDaily),
+      toggleWsNewDaily:()=>this.setState(st=>({wsNewDaily:!st.wsNewDaily})),
+      wsStatus:s.wsStatus, wsBusy:!!s.wsBusy, wsBusyAttr:s.wsBusy?'true':'false',
+      wsCreateLabel:s.wsBusy?'Creating…':'Create and switch',
+      createWorkspace:()=>this.createWorkspace(),
+      wsBackToMenu:()=>this.setState({wsView:'menu',wsStatus:''}),
+      wsRows, openWsCreateFromOptions:()=>this.closeWithExit('options',()=>{ this.setState({optionsOpen:false}); this.openWsCreate(); }),
+      optTabWorkspaces:s.optionsTab==='workspaces'&&!s.optLoading,
+      setOptTabWorkspaces:()=>{ this.setState({optionsTab:'workspaces'}); this.loadWorkspaces(); },
+      optWsTabStyle:tabStyle(s.optionsTab==='workspaces'),
       // ---- options panel ----
       optionsOpen:s.optionsOpen, closeOptions:()=>this.closeOptions(),
       optTabLlm:s.optionsTab==='llm'&&!s.optLoading, optTabRuntime:s.optionsTab==='runtime'&&!s.optLoading,

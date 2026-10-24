@@ -89,8 +89,9 @@ def _last_daily(slug: str) -> Optional[Dict[str, Any]]:
 
 
 def summaries() -> List[Dict[str, Any]]:
-    """Every workspace in run order, with its job count and last daily-search outcome."""
-    return [{**w, "job_count": _job_count(w["slug"]), "last_daily": _last_daily(w["slug"])}
+    """Every workspace in run order, with its job count, last daily-search outcome and legacy flag."""
+    return [{**w, "legacy": w["slug"] == registry.LEGACY_SLUG, "job_count": _job_count(w["slug"]),
+             "last_daily": _last_daily(w["slug"])}
             for w in registry.list_workspaces()]
 
 

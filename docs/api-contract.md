@@ -19,7 +19,7 @@ JSON-over-HTTP contracts for the Flask blueprints. All endpoints return JSON unl
 
 A workspace is a separate search with its own database, `jobs_config.json`, Document Guidance, PDF
 cache and daily-search stamp. Every endpoint outside this section reads and writes the **active**
-workspace. A workspace entry is `{slug, name, daily_search, order, active, created_at?, job_count,
+workspace. A workspace entry is `{slug, name, daily_search, order, active, legacy, created_at?, job_count,
 last_daily: {date, status, at} | null}`; `job_count` counts non-hidden jobs. Errors are
 `{success: false, message}`.
 
