@@ -15,6 +15,8 @@ from typing import List, Dict, Any, Optional
 import logging
 
 from .task_generator import generate_scraping_tasks, load_jobs_config
+from .search_targets import normalize_search_locations
+from .type_filter import enforce_job_type, enforce_remote
 from .concurrent_scraper import JobSpyScraper
 from .data_processor import process_scraped_jobs, get_job_statistics
 from .job_filter import filter_jobs, filter_and_mark_jobs, load_filter_config, apply_title_filter
@@ -116,13 +118,17 @@ def execute_full_scraping_workflow(
             if hours_old == DEFAULT_HOURS_OLD and 'hours_old' in config:
                 hours_old = config.get('hours_old')
 
-        if location is None:
-            location = config.get('location', '')
-            location = location if location else None
+        # Where to search: one target per configured location (a radius search or "Remote"), or the
+        # legacy single `location` string. Each target runs as its own search.
+        targets = normalize_search_locations(config, location)
+        location = targets[0]['location'] if len(targets) == 1 and not targets[0]['remote'] else None
+        target_labels = [t['label'] for t in targets if t['label']]
 
-        # Multi-country + job-type (from config; empty -> single default country)
+        # Multi-country + job-type (from config; empty -> single default country). With
+        # `strict_job_type`, listings the boards returned despite the job-type filter are dropped.
         countries = config.get('countries') or []
         job_type = config.get('job_type') or None
+        strict_job_type = bool(config.get('strict_job_type'))
 
         if not search_terms:
             logger.warning("No search terms provided. Workflow aborted.")
@@ -139,8 +145,10 @@ def execute_full_scraping_workflow(
             'results_wanted': results_wanted,
             'hours_old': hours_old,
             'location': location,
+            'search_locations': targets,
             'countries': countries,
-            'job_type': job_type
+            'job_type': job_type,
+            'strict_job_type': strict_job_type
         }
         
         logger.info(f"  Search terms: {search_terms}")
@@ -163,7 +171,8 @@ def execute_full_scraping_workflow(
         # numbers the UI shows — "Jobs Found" / "Jobs Saved" — must be accumulated here instead
         # of read off a single pass. `cum_raw` is every raw listing the boards returned,
         # `cum_processed` the in-batch-unique remainder, `cum_stored` the rows actually inserted.
-        totals = {'raw': 0, 'processed': 0, 'db_dedup_removed': 0, 'stored': 0}
+        totals = {'raw': 0, 'processed': 0, 'db_dedup_removed': 0, 'stored': 0,
+                  'type_dropped': 0, 'remote_dropped': 0}
         iteration_passes = []
         all_job_ids = []
 
@@ -184,9 +193,10 @@ def execute_full_scraping_workflow(
             # Step 2: Execute concurrent scraping
             _countries_txt = ', '.join(countries) if countries else DEFAULT_COUNTRY
             _jt_txt = f' · {job_type}' if job_type else ''
+            _where_txt = f" · {' + '.join(target_labels)}" if target_labels else ''
             update_progress('scraping', 10, {'message': (
                 f'{iter_tag}Searching {len(search_terms)} term(s) on {len(sites)} site(s) · '
-                f'{_countries_txt}{_jt_txt}'
+                f'{_countries_txt}{_where_txt}{_jt_txt}'
             )})
             logger.info(f"Step 2: Executing concurrent scraping (offset={offset})...")
 
@@ -223,26 +233,51 @@ def execute_full_scraping_workflow(
                 progress_callback=scraper_progress_handler,
                 countries=countries,
                 job_type=job_type,
-                offset=offset
+                offset=offset,
+                targets=targets
             )
 
             scraper.run()
             raw_jobs = scraper.all_jobs
-            totals['raw'] += len(raw_jobs)
+            pass_raw = len(raw_jobs)
+            totals['raw'] += pass_raw
+
+            # Step 2.5: Re-apply the job-type / remote filters Indeed drops whenever hours_old is
+            # set (see type_filter.py), before dedup so dropped listings cost nothing downstream.
+            raw_jobs, type_dropped = enforce_job_type(raw_jobs, job_type, strict_job_type)
+            raw_jobs, remote_dropped = enforce_remote(raw_jobs)
+            totals['type_dropped'] += type_dropped
+            totals['remote_dropped'] += remote_dropped
+            results['steps']['type_filter'] = {
+                'job_type_dropped': totals['type_dropped'],
+                'remote_dropped': totals['remote_dropped'],
+            }
+            if type_dropped or remote_dropped:
+                parts = []
+                if type_dropped:
+                    parts.append(f'{type_dropped} not {job_type}')
+                if remote_dropped:
+                    parts.append(f'{remote_dropped} not remote')
+                update_progress('processing', 79, {
+                    'message': f"{iter_tag}Dropped {' and '.join(parts)} · {len(raw_jobs)} remaining",
+                    'jobs_found': totals['raw'],
+                    'jobs_saved': totals['stored'],
+                })
+                logger.info(f"  Type filter dropped {type_dropped} (job type) + {remote_dropped} (remote)")
 
             # `raw_jobs_count` is the run total across every iteration; `last_pass_count` and
             # `summary` describe the pass that just finished.
             results['steps']['scraping'] = {
                 'raw_jobs_count': totals['raw'],
-                'last_pass_count': len(raw_jobs),
+                'last_pass_count': pass_raw,
                 'summary': scraper.get_summary()
             }
 
-            logger.info(f"  Scraped {len(raw_jobs)} raw jobs (run total {totals['raw']})")
+            logger.info(f"  Scraped {pass_raw} raw jobs (run total {totals['raw']})")
 
             if not raw_jobs:
-                logger.warning(f"{iter_tag}No jobs scraped this pass.")
-                return [], 0, []
+                logger.warning(f"{iter_tag}No jobs {'left after the type filter' if pass_raw else 'scraped'} this pass.")
+                return [], pass_raw, []
 
             # Step 3: Process and deduplicate data (in-batch, within and across job sites,
             # by Title+Company — see data_processor.deduplicate_jobs)
@@ -292,7 +327,7 @@ def execute_full_scraping_workflow(
 
             if not processed_jobs:
                 logger.info(f"{iter_tag}No new jobs remain after database dedup this pass.")
-                return [], len(raw_jobs), []
+                return [], pass_raw, []
 
             # Step 4: Fetch LinkedIn descriptions
             # LinkedIn jobs from JobSpy don't have descriptions, so we fetch them
@@ -395,7 +430,7 @@ def execute_full_scraping_workflow(
                 logger.info("Step 5: Skipping database storage (disabled)")
                 results['steps']['storage'] = {'skipped': True}
 
-            return iter_job_ids, len(raw_jobs), processed_jobs
+            return iter_job_ids, pass_raw, processed_jobs
 
         # Run the scrape/store block once per iteration, paging deeper each pass and
         # accumulating the newly-saved job ids. Steps 6–7 run ONCE over the accumulation.

@@ -26,6 +26,7 @@ from .scraper_config import (
     THREAD_RESERVE
 )
 from .jobspy_wrapper import JobScrapeTask
+from .search_targets import remote_location_for
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +52,8 @@ class JobSpyScraper:
         progress_callback: Optional[callable] = None,
         countries: Optional[List[str]] = None,
         job_type: Optional[str] = None,
-        offset: int = 0
+        offset: int = 0,
+        targets: Optional[List[Dict[str, Any]]] = None
     ):
         """
         Initialize the JobSpyScraper.
@@ -64,6 +66,8 @@ class JobSpyScraper:
             hours_old: Maximum age of job postings
             country_indeed: Country for job searches
             max_threads: Optional max thread count. If None, calculated automatically.
+            targets: Search targets from search_targets.normalize_search_locations (each run as
+                its own search). None means one target at ``location``.
         """
         self.job_titles = job_titles
         self.sites = sites or SUPPORTED_SITES.copy()
@@ -78,11 +82,13 @@ class JobSpyScraper:
         self.countries = [c for c in (countries or []) if c] or [country_indeed]
         self.job_type = job_type or None
         self.offset = max(0, int(offset or 0))
+        self.targets = targets or [{'remote': False, 'location': location, 'distance': None,
+                                    'label': location or ''}]
 
         # Create data directory
         os.makedirs(self.data_dir, exist_ok=True)
 
-        # Create task instances (one per job title per country)
+        # Create task instances (one per job title per country per search target)
         self.tasks: List[JobScrapeTask] = [
             JobScrapeTask(
                 job_title=title,
@@ -90,12 +96,16 @@ class JobSpyScraper:
                 results_wanted=self.results_wanted,
                 hours_old=self.hours_old,
                 country_indeed=country,
-                location=self.location,
+                location=remote_location_for(country) if target['remote'] else target['location'],
                 job_type=self.job_type,
-                offset=self.offset
+                offset=self.offset,
+                distance=target.get('distance'),
+                is_remote=bool(target['remote']),
+                target_label=target.get('label') or ''
             )
             for title in self.job_titles
             for country in self.countries
+            for target in self.targets
         ]
         
         # Results storage

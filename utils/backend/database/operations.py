@@ -62,6 +62,8 @@ def add_job(job_data: Dict[str, Any], create_statuses: bool = True) -> int:
             description=job_data.get('description'),
             compensation=job_data.get('compensation'),
             site=job_data.get('site'),
+            job_type=job_data.get('job_type'),
+            is_remote=job_data.get('is_remote'),
             ignore=job_data.get('ignore', 0)
         )
         db.add(job)
@@ -803,6 +805,8 @@ def _job_to_dict(job: Job) -> Dict[str, Any]:
         'industry': job.industry,
         'industry_checked': bool(job.industry_checked),
         'site': job.site,
+        'job_type': job.job_type,
+        'is_remote': None if job.is_remote is None else bool(job.is_remote),
         'ignore': job.ignore,
         'saved': job.saved,
         # Durable, write-once pipeline history (YYYY-MM-DD; None until the stage is reached).

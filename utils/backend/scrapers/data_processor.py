@@ -11,6 +11,7 @@ from typing import List, Dict, Any, Set, Tuple
 import logging
 
 from .jobspy_wrapper import build_compensation_string, normalize_job_data
+from .type_filter import normalize_is_remote, normalize_job_type
 from ..database.job_keys import job_key
 from ..recommend.compensation import clean_compensation
 
@@ -91,6 +92,10 @@ def clean_job_data(job: Dict[str, Any]) -> Dict[str, Any]:
             job.get('currency', '$'), job.get('interval', '')
         ) or ''
 
+    # What the board said about the listing (None when it didn't say).
+    cleaned['job_type'] = normalize_job_type(job.get('job_type'))
+    cleaned['is_remote'] = normalize_is_remote(job.get('is_remote'))
+
     return cleaned
 
 
@@ -132,6 +137,8 @@ def transform_to_db_format(job: Dict[str, Any]) -> Dict[str, Any]:
         'description': job.get('description', ''),
         'compensation': job.get('compensation', ''),
         'site': job.get('site', ''),  # Preserve site for LinkedIn description fetching
+        'job_type': job.get('job_type'),
+        'is_remote': job.get('is_remote'),
         'ignore': 0,  # Default to tracking
     }
 

@@ -96,6 +96,7 @@ def _run_migrations(db_path):
     from .migrate_reset_unlabeled_industry import migrate as migrate_reset_unlabeled_industry
     from .migrate_analysis_fit_source import migrate as migrate_analysis_fit_source
     from .migrate_hide_duplicate_jobs import migrate as migrate_hide_duplicate_jobs
+    from .migrate_job_type_remote import migrate as migrate_job_type_remote
     migrate_profile_blocklists(db_path)
     migrate_profile_llm_instructions(db_path)
     migrate_profile_favorites(db_path)
@@ -104,6 +105,7 @@ def _run_migrations(db_path):
     migrate_job_industry(db_path)
     migrate_job_pipeline_dates(db_path)
     migrate_analysis_fit_source(db_path)
+    migrate_job_type_remote(db_path)
     # Data repair (must run after the columns above exist).
     migrate_clean_bad_compensation(db_path)
     migrate_reset_unlabeled_industry(db_path)
