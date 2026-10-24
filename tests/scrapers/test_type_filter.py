@@ -89,17 +89,20 @@ def test_fetched_linkedin_listings_are_rechecked_without_trust():
              location="United States", target_remote=True),
         _job("Research Assistant", site="linkedin", description="Part-time. Remote sensing lab.",
              location="University Park, PA", target_remote=True),
-        _job("Data Scientist", site="linkedin", description=""),   # fetch failed: nothing to judge
+        _job("Data Scientist", site="linkedin", description=""),   # fetch failed: dropped when strict
         _job("Indeed Analyst", site="indeed", description="full-time"),  # other boards: first pass only
     ]
-    kept, type_dropped, remote_dropped = enforce_fetched_linkedin(jobs, "parttime", strict=True)
-    assert [j["title"] for j in kept] == [
-        "Part-time ML Engineer", "Remote Analyst", "Data Scientist", "Indeed Analyst"]
+    kept, type_dropped, remote_dropped, unverified = enforce_fetched_linkedin(jobs, "parttime", strict=True)
+    assert [j["title"] for j in kept] == ["Part-time ML Engineer", "Remote Analyst", "Indeed Analyst"]
     # The on-site research assistant whose description mentions "remote sensing" is dropped too.
-    assert (type_dropped, remote_dropped) == (1, 2)
-    # Without strict, only the remote rule applies.
-    kept, type_dropped, remote_dropped = enforce_fetched_linkedin(jobs, "parttime", strict=False)
-    assert (type_dropped, remote_dropped) == (0, 2)
+    assert (type_dropped, remote_dropped, unverified) == (1, 2, 1)
+    # Without strict, only the remote rule applies and the unfetched listing is kept.
+    kept, type_dropped, remote_dropped, unverified = enforce_fetched_linkedin(jobs, "parttime", strict=False)
+    assert (type_dropped, remote_dropped, unverified) == (0, 2, 0)
+    assert "Data Scientist" in [j["title"] for j in kept]
+    # A posting fetched with an employment type but no description is still judged.
+    typed = _job("Data Analyst", site="linkedin", job_type="fulltime", description="")
+    assert enforce_fetched_linkedin([typed], "parttime", strict=True)[1] == 1
 
 
 def test_board_type_beats_text_cues_and_contract_can_count():
@@ -113,8 +116,8 @@ def test_board_type_beats_text_cues_and_contract_can_count():
                     description="Hourly contract.", location="United States", target_remote=True)
     assert not matches_job_type(contract, "parttime", trust_server=False)
     assert matches_job_type(contract, "parttime", trust_server=False, accept_contract=True)
-    kept, type_dropped, _ = enforce_fetched_linkedin([benefits, contract], "parttime", strict=True,
-                                                     accept_contract=True)
+    kept, type_dropped, _, _ = enforce_fetched_linkedin([benefits, contract], "parttime", strict=True,
+                                                        accept_contract=True)
     assert [j["title"] for j in kept] == ["ML Engineer (Remote | $60-$120/hr)"] and type_dropped == 1
     # Unknown type falls back to the text cue, and contract cues count when accepted.
     freelance = _job("Freelance AI developer", description="1099 freelance work")

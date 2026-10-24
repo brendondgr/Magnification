@@ -18,7 +18,12 @@ and most were neither local nor remote. So LinkedIn gets two passes:
    The fetch also reads the posting's own "Employment type" (``linkedin_scraper``), which decides
    the job type; the text cue is only a fallback (benefits text mentions "part-time" in full-time
    postings). A remote target's listing must say remote in its title or location — or be listed
-   under just the country, which is how LinkedIn shows remote jobs; its description doesn't count. Listings whose posting couldn't be fetched are kept.
+   under just the country, which is how LinkedIn shows remote jobs; its description doesn't count.
+3. A LinkedIn listing whose posting couldn't be fetched (rate limit, expired) can't be judged. With
+   ``strict`` it is dropped rather than saved unchecked — it was never stored, so the next run finds
+   it again and checks it then. (A 30-day backlog run that hit LinkedIn's rate limit saved 137
+   unchecked listings, when only about a third of local LinkedIn listings are part-time.) Without
+   ``strict`` it is kept.
 
 With ``accept_contract``, contract listings count as a match too (hourly remote contract work is
 often as flexible as part-time).
@@ -139,16 +144,21 @@ def enforce_remote(jobs: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], in
 
 
 def enforce_fetched_linkedin(jobs: List[Dict[str, Any]], job_type: Optional[str], strict: bool,
-                             accept_contract: bool = False) -> Tuple[List[Dict[str, Any]], int, int]:
-    """Second pass for LinkedIn listings once their descriptions are in (see the module docstring).
+                             accept_contract: bool = False) -> Tuple[List[Dict[str, Any]], int, int, int]:
+    """Second pass for LinkedIn listings once their postings are in (see the module docstring).
 
-    Other boards' listings, and LinkedIn listings with no description, pass through untouched.
-    Returns ``(kept, job_type_dropped, remote_dropped)``.
+    Other boards' listings pass through untouched. Returns
+    ``(kept, job_type_dropped, remote_dropped, unverified_dropped)``.
     """
-    kept, type_dropped, remote_dropped = [], 0, 0
+    kept, type_dropped, remote_dropped, unverified = [], 0, 0, 0
     for job in jobs:
-        if not _server_filtered(job) or not str(job.get("description") or "").strip():
+        if not _server_filtered(job):
             kept.append(job)
+        elif not (str(job.get("description") or "").strip() or job.get("job_type")):
+            if job_type and strict:
+                unverified += 1  # posting not fetched: retried on the next run instead
+            else:
+                kept.append(job)
         elif job_type and strict and not matches_job_type(job, job_type, trust_server=False,
                                                           accept_contract=accept_contract):
             type_dropped += 1
@@ -156,4 +166,4 @@ def enforce_fetched_linkedin(jobs: List[Dict[str, Any]], job_type: Optional[str]
             remote_dropped += 1
         else:
             kept.append(job)
-    return kept, type_dropped, remote_dropped
+    return kept, type_dropped, remote_dropped, unverified
