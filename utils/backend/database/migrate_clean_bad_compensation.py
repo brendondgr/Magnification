@@ -14,6 +14,7 @@ cheap — it only touches rows that still match) to run on every startup.
 """
 
 import sqlite3
+from pathlib import Path
 
 from .config import DATABASE_PATH
 from ..recommend.compensation import clean_compensation
@@ -27,12 +28,13 @@ _SUSPECT_SQL = """
 """
 
 
-def migrate() -> int:
+def migrate(db_path=None) -> int:
     """Blank malformed jobs.compensation values. Returns the number of rows repaired."""
-    if not DATABASE_PATH.exists():
+    db_path = Path(db_path) if db_path is not None else DATABASE_PATH
+    if not db_path.exists():
         return 0
 
-    conn = sqlite3.connect(DATABASE_PATH)
+    conn = sqlite3.connect(db_path)
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='jobs'")

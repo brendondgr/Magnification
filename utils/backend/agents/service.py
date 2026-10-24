@@ -19,6 +19,7 @@ from typing import Any, Dict, Optional
 from loguru import logger
 
 from ..database import documents_ops as docs_ops
+from ..workspaces import spawn_in_workspace
 from . import context, cover_letter, resume
 from .orchestrator import Checkpoint, Orchestrator
 
@@ -175,11 +176,9 @@ def start_generation(kind: str, job_id: int,
         "_event": threading.Event(),
         "_decision": None,
     }
-    thread = threading.Thread(
-        target=_run,
-        args=(task_id, kind, job_id, interactive, instructions, prior_content, revise_from),
-        daemon=True)
-    thread.start()
+    spawn_in_workspace(
+        _run, args=(task_id, kind, job_id, interactive, instructions, prior_content, revise_from),
+        label=f"{kind.replace('_', ' ')} generation", blocks_switch=False)
     return task_id
 
 

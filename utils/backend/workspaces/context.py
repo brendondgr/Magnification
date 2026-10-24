@@ -7,8 +7,10 @@ workspaces, or a background thread started before the user switched — sets a c
 :func:`use_workspace`, which :func:`current_workspace` prefers.
 
 :func:`spawn_in_workspace` is the way to start a background thread: the thread keeps the
-workspace it was started from, and it is listed in :func:`busy_tasks` while it runs so a switch can
-be refused until it finishes.
+workspace it was started from, and while it runs it is listed in :func:`busy_tasks`. Tasks started
+with ``blocks_switch=True`` (a scrape, an Analyze Matches run) make the workspace API refuse a
+switch until they finish; a document generation can sit paused at a checkpoint indefinitely, so it
+stays pinned to its workspace without blocking one.
 """
 
 import itertools
@@ -43,20 +45,20 @@ def use_workspace(slug: str) -> Iterator[str]:
         _current.reset(token)
 
 
-def busy_tasks() -> List[Dict[str, Any]]:
+def busy_tasks(blocking_only: bool = False) -> List[Dict[str, Any]]:
     """Background tasks started with :func:`spawn_in_workspace` that are still running."""
     with _busy_lock:
-        return [dict(t) for t in _busy.values()]
+        return [dict(t) for t in _busy.values() if t["blocks_switch"] or not blocking_only]
 
 
 def spawn_in_workspace(target: Callable[..., Any], args: tuple = (), kwargs: Optional[dict] = None,
-                       *, label: str, daemon: bool = True,
+                       *, label: str, blocks_switch: bool = True, daemon: bool = True,
                        name: Optional[str] = None) -> threading.Thread:
     """Start ``target`` on a thread pinned to the current workspace, tracked as ``label``."""
     slug = current_workspace()
     task_id = next(_ids)
     with _busy_lock:
-        _busy[task_id] = {"label": label, "workspace": slug,
+        _busy[task_id] = {"label": label, "workspace": slug, "blocks_switch": bool(blocks_switch),
                           "started_at": datetime.now().isoformat(timespec="seconds")}
 
     def run() -> None:

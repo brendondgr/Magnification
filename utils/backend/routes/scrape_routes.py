@@ -1,10 +1,10 @@
 from flask import Blueprint, request, jsonify
-import threading
 import uuid
 import time
 from typing import Dict, Any
 
 from ..scrapers.scraping_service import execute_full_scraping_workflow
+from ..workspaces import spawn_in_workspace
 
 scrape_bp = Blueprint('scrape_bp', __name__)
 
@@ -86,10 +86,8 @@ def start_scraping():
         'start_time': time.time()
     }
     
-    # Start thread
-    thread = threading.Thread(target=run_scraping_background, args=(job_id, use_config))
-    thread.daemon = True
-    thread.start()
+    # Start the scrape on a thread pinned to the current workspace
+    spawn_in_workspace(run_scraping_background, args=(job_id, use_config), label="Find Jobs")
     
     return jsonify({
         'success': True, 

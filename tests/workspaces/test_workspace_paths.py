@@ -62,6 +62,7 @@ def test_spawned_threads_keep_their_workspace_and_show_as_busy():
     assert context.current_workspace() == "internships"
     busy = context.busy_tasks()
     assert [(t["label"], t["workspace"]) for t in busy] == [("Find Jobs", "part-time")]
+    assert context.busy_tasks(blocking_only=True) == busy
     release.set()
     thread.join(5)
     # ...but the thread acted on the workspace it was started from.
@@ -77,3 +78,13 @@ def test_a_failing_task_still_leaves_the_busy_list():
     thread = context.spawn_in_workspace(boom, label="Analyze Matches")
     thread.join(5)
     assert context.busy_tasks() == []
+
+
+def test_non_blocking_tasks_are_busy_but_do_not_block_a_switch():
+    release = threading.Event()
+    thread = context.spawn_in_workspace(lambda: release.wait(5), label="Cover letter",
+                                        blocks_switch=False)
+    assert [t["label"] for t in context.busy_tasks()] == ["Cover letter"]
+    assert context.busy_tasks(blocking_only=True) == []
+    release.set()
+    thread.join(5)

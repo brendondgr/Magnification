@@ -25,7 +25,8 @@ from .models import (
 )
 
 from .init_db import (
-    engine,
+    get_engine,
+    dispose_engine,
     SessionLocal,
     init_database,
     get_db_session,
@@ -81,7 +82,8 @@ __all__ = [
     'JobEvaluation',
     'GeneratedDocument',
     # Init
-    'engine',
+    'get_engine',
+    'dispose_engine',
     'SessionLocal',
     'init_database',
     'get_db_session',

@@ -13,6 +13,7 @@ startup — it only touches rows that are still in that state.
 """
 
 import sqlite3
+from pathlib import Path
 
 from .config import DATABASE_PATH
 
@@ -22,12 +23,13 @@ _RESET_SQL = """
 """
 
 
-def migrate() -> int:
+def migrate(db_path=None) -> int:
     """Clear industry_checked on jobs that carry no label. Returns the number of rows reset."""
-    if not DATABASE_PATH.exists():
+    db_path = Path(db_path) if db_path is not None else DATABASE_PATH
+    if not db_path.exists():
         return 0
 
-    conn = sqlite3.connect(DATABASE_PATH)
+    conn = sqlite3.connect(db_path)
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='jobs'")
