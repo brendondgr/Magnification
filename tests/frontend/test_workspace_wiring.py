@@ -83,6 +83,8 @@ def test_find_jobs_saves_search_targets_and_strict_type(html):
     assert "search_locations:s.searchLocations.map(" in html
     assert "strict_job_type:!!(s.jobType&&s.strictJobType)" in html
     assert 'onclick="{{ toggleStrictJobType }}"' in html
+    assert 'onclick="{{ toggleAcceptContract }}"' in html and 'value="{{ contractOptionShown }}"' in html
+    assert "accept_contract:!!(s.jobType&&s.jobType!=='contract'&&s.strictJobType&&s.acceptContract)" in html
     # The old single free-text location box is gone.
     assert "{{ onLocation }}" not in html
 

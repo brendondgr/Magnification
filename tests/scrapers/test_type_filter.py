@@ -97,3 +97,30 @@ def test_fetched_linkedin_listings_are_rechecked_without_trust():
     # Without strict, only the remote rule applies.
     kept, type_dropped, remote_dropped = enforce_fetched_linkedin(jobs, "parttime", strict=False)
     assert (type_dropped, remote_dropped) == (0, 1)
+
+
+def test_board_type_beats_text_cues_and_contract_can_count():
+    from utils.backend.scrapers.type_filter import enforce_fetched_linkedin, matches_job_type
+
+    # A full-time posting whose benefits text mentions part-time is still full-time.
+    benefits = _job("Data Scientist", site="linkedin", job_type="fulltime",
+                    description="Benefits for full-time and part-time employees.")
+    assert not matches_job_type(benefits, "parttime", trust_server=False)
+    contract = _job("ML Engineer (Remote | $60-$120/hr)", site="linkedin", job_type="contract",
+                    description="Hourly contract.", location="United States", target_remote=True)
+    assert not matches_job_type(contract, "parttime", trust_server=False)
+    assert matches_job_type(contract, "parttime", trust_server=False, accept_contract=True)
+    kept, type_dropped, _ = enforce_fetched_linkedin([benefits, contract], "parttime", strict=True,
+                                                     accept_contract=True)
+    assert [j["title"] for j in kept] == ["ML Engineer (Remote | $60-$120/hr)"] and type_dropped == 1
+    # Unknown type falls back to the text cue, and contract cues count when accepted.
+    freelance = _job("Freelance AI developer", description="1099 freelance work")
+    assert enforce_job_type([freelance], "parttime", strict=True, accept_contract=True)[1] == 0
+    assert enforce_job_type([freelance], "parttime", strict=True)[1] == 1
+
+
+def test_a_country_only_location_counts_as_remote():
+    from utils.backend.scrapers.type_filter import is_remote_listing
+
+    assert is_remote_listing(_job("Analyst", site="linkedin", location="United States"))
+    assert not is_remote_listing(_job("Analyst", site="linkedin", location="Reston, VA"))

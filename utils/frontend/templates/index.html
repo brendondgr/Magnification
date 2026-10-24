@@ -1632,7 +1632,13 @@
                 <sc-if value="{{ jobTypeSet }}" hint-placeholder-val="">
                   <button onclick="{{ toggleStrictJobType }}" role="checkbox" aria-checked="{{ strictChecked }}" style="{{ strictRow }};margin-top:10px" style-hover="border-color:var(--accent)">
                     <span style="{{ strictChk }}"><sc-if value="{{ strictJobType }}" hint-placeholder-val=""><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>
-                    <div><div style="font:600 13px/1.2 var(--font-body);color:var(--text)">Only keep {{ jobTypeLabel }} listings</div><div style="margin-top:4px;font:400 11px/1.4 var(--font-body);color:var(--muted)">Indeed ignores the job type on recent-postings searches; this drops what slips through</div></div>
+                    <div><div style="font:600 13px/1.2 var(--font-body);color:var(--text)">Only keep {{ jobTypeLabel }} listings</div><div style="margin-top:4px;font:400 11px/1.4 var(--font-body);color:var(--muted)">Job boards ignore the job type on recent-postings searches; this drops what slips through, using each posting's own employment type</div></div>
+                  </button>
+                </sc-if>
+                <sc-if value="{{ contractOptionShown }}" hint-placeholder-val="">
+                  <button onclick="{{ toggleAcceptContract }}" role="checkbox" aria-checked="{{ acceptContractChecked }}" style="{{ acceptContractRow }};margin-top:8px" style-hover="border-color:var(--accent)">
+                    <span style="{{ acceptContractChk }}"><sc-if value="{{ acceptContract }}" hint-placeholder-val=""><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="3.2"><polyline points="20 6 9 17 4 12"></polyline></svg></sc-if></span>
+                    <div><div style="font:600 13px/1.2 var(--font-body);color:var(--text)">Count Contract as OK</div><div style="margin-top:4px;font:400 11px/1.4 var(--font-body);color:var(--muted)">Also keep contract listings (often hourly and flexible)</div></div>
                   </button>
                 </sc-if>
               </div>
@@ -2072,7 +2078,7 @@ class Component extends DCLogic {
       fltFacets:null, fltPreview:null, fltPreviewBusy:false, fltSavedBusy:false,
       terms:['Software Engineer'], location:'', ageIndex:0, countryQuery:'',
       // Search targets (jobs_config.search_locations): each runs as its own search.
-      searchLocations:[], locDraft:'', locDistance:25, strictJobType:false,
+      searchLocations:[], locDraft:'', locDistance:25, strictJobType:false, acceptContract:false,
       sites:{Indeed:true,LinkedIn:true,Glassdoor:false,ZipRecruiter:false,Google:true},
       groups:[], maxResults:25, maxIterations:1, useLLM:true, fromProfile:false,
       countries:{USA:true}, jobType:'', genBusy:false,
@@ -2648,6 +2654,7 @@ class Component extends DCLogic {
     this.setState({
       terms:terms.slice(), groups, fromProfile,
       location:c.location||'', searchLocations:this.targetsFromConfig(c), strictJobType:!!c.strict_job_type,
+      acceptContract:!!c.accept_contract,
       maxResults:c.results_wanted||this.state.maxResults,
       maxIterations:c.max_iterations||this.state.maxIterations,
       ageIndex:this.hoursToAgeIndex(c.hours_old||24), sites:sitesObj,
@@ -2782,6 +2789,7 @@ class Component extends DCLogic {
       countries:this.countriesToConfig(),
       job_type:s.jobType||null,
       strict_job_type:!!(s.jobType&&s.strictJobType),
+      accept_contract:!!(s.jobType&&s.jobType!=='contract'&&s.strictJobType&&s.acceptContract),
       use_llm:s.useLLM
     });
   }
@@ -4030,6 +4038,10 @@ class Component extends DCLogic {
       jobTypeSet:!!s.jobType, jobTypeLabel, strictJobType:!!s.strictJobType, strictChecked:s.strictJobType?'true':'false',
       strictRow:toggleRow(!!s.strictJobType), strictChk:toggleChk(!!s.strictJobType),
       toggleStrictJobType:()=>this.setState(st=>({strictJobType:!st.strictJobType})),
+      contractOptionShown:!!(s.jobType&&s.jobType!=='contract'&&s.strictJobType),
+      acceptContract:!!s.acceptContract, acceptContractChecked:s.acceptContract?'true':'false',
+      acceptContractRow:toggleRow(!!s.acceptContract), acceptContractChk:toggleChk(!!s.acceptContract),
+      toggleAcceptContract:()=>this.setState(st=>({acceptContract:!st.acceptContract})),
       maxResults:s.maxResults, onMax:(e)=>this.setState({maxResults:+e.target.value}),
       maxIterations:s.maxIterations, onMaxIter:(e)=>this.setState({maxIterations:+e.target.value}),
       ageIndex:s.ageIndex, ageLabel:Component.AGES[s.ageIndex], onAge:(e)=>this.setState({ageIndex:+e.target.value}),

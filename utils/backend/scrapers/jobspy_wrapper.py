@@ -27,6 +27,19 @@ from .scraper_config import (
 
 logger = logging.getLogger(__name__)
 
+# LinkedIn's logged-out search ignores the job-type filter (f_JT) but does honour the keywords, so
+# for these types the words go into the LinkedIn query itself. Live check (2026-10-24): "part time
+# AI engineer" came back 5/8 Part-time + 3/8 Contract, against 0/8 part-time with the filter alone.
+_LINKEDIN_TYPE_WORDS = {"parttime": ("part time", ("part time", "part-time", "parttime"))}
+
+
+def linkedin_search_term(term: str, job_type: Optional[str]) -> str:
+    """The LinkedIn query for ``term``: prefixed with the job type's words when they're missing."""
+    words = _LINKEDIN_TYPE_WORDS.get(job_type or "")
+    if not words or any(w in term.lower() for w in words[1]):
+        return term
+    return f"{words[0]} {term}"
+
 
 @dataclass
 class JobScrapeTask:
@@ -68,7 +81,8 @@ class JobScrapeTask:
                 # Prepare arguments for scrape_jobs
                 scrape_args = {
                     'site_name': [site],
-                    'search_term': self.job_title,
+                    'search_term': (linkedin_search_term(self.job_title, self.job_type)
+                                    if site == 'linkedin' else self.job_title),
                     'results_wanted': self.results_wanted,
                     'hours_old': self.hours_old,
                     'country_indeed': self.country_indeed,
