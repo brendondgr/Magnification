@@ -387,8 +387,18 @@ def execute_full_scraping_workflow(
 
             # Step 4.5: LinkedIn doesn't reliably apply the job-type / remote filters, and its
             # listings only now have descriptions to check them against (see type_filter.py).
-            processed_jobs, li_type_dropped, li_remote_dropped = enforce_fetched_linkedin(
+            processed_jobs, li_type_dropped, li_remote_dropped, li_unverified = enforce_fetched_linkedin(
                 processed_jobs, job_type, strict_job_type, accept_contract)
+            if li_unverified:
+                totals['linkedin_unverified'] = totals.get('linkedin_unverified', 0) + li_unverified
+                results['steps']['linkedin_unverified'] = totals['linkedin_unverified']
+                update_progress('fetching_descriptions', 88, {
+                    'message': (f'{iter_tag}Skipped {li_unverified} LinkedIn listing(s) whose posting '
+                                'could not be fetched (rate limit?); they will be checked next run'),
+                    'jobs_found': totals['raw'],
+                    'jobs_saved': totals['stored'],
+                })
+                logger.warning(f"  Skipped {li_unverified} unverified LinkedIn listings (posting not fetched)")
             if li_type_dropped or li_remote_dropped:
                 totals['type_dropped'] += li_type_dropped
                 totals['remote_dropped'] += li_remote_dropped
