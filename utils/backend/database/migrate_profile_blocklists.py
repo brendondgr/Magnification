@@ -13,6 +13,7 @@ the per-group ``scopes`` key is handled in normalization.)
 """
 
 import sqlite3
+from pathlib import Path
 
 from .config import DATABASE_PATH
 
@@ -24,12 +25,13 @@ _NEW_COLUMNS = {
 }
 
 
-def migrate() -> None:
+def migrate(db_path=None) -> None:
     """Add any missing profile blocklist columns. No-op when the DB or columns are absent."""
-    if not DATABASE_PATH.exists():
+    db_path = Path(db_path) if db_path is not None else DATABASE_PATH
+    if not db_path.exists():
         return
 
-    conn = sqlite3.connect(DATABASE_PATH)
+    conn = sqlite3.connect(db_path)
     try:
         cursor = conn.cursor()
         # If the profiles table doesn't exist yet, create_all will make it with the columns.

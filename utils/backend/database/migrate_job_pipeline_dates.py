@@ -17,6 +17,7 @@ Safe to run on every startup.
 """
 
 import sqlite3
+from pathlib import Path
 
 from .config import DATABASE_PATH
 
@@ -52,13 +53,14 @@ def _backfill(cursor: sqlite3.Cursor, column: str, statuses: tuple) -> None:
     )
 
 
-def migrate() -> None:
+def migrate(db_path=None) -> None:
     """Add the durable pipeline-date columns if missing (+ one-time backfill). No-op when the
     DB or ``jobs`` table is absent."""
-    if not DATABASE_PATH.exists():
+    db_path = Path(db_path) if db_path is not None else DATABASE_PATH
+    if not db_path.exists():
         return
 
-    conn = sqlite3.connect(DATABASE_PATH)
+    conn = sqlite3.connect(db_path)
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='jobs'")

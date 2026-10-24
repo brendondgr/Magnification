@@ -3,7 +3,6 @@ Recommendation API: run the RAG analysis over jobs and read back the ranked repo
 (LLM keyword generation is added in a later phase.)
 """
 
-import threading
 import time
 import uuid
 from typing import Any, Dict
@@ -15,6 +14,7 @@ from utils.backend.database import operations as db_ops
 from utils.backend.recommend import service, keywords
 from utils.backend.llm.config import load_llm_endpoint_config
 from utils.backend.llm.client import OpenAIClient, LLMConfigError
+from utils.backend.workspaces import spawn_in_workspace
 
 recommend_bp = Blueprint("recommend_bp", __name__)
 
@@ -114,9 +114,8 @@ def analyze_start():
         "results": None,
         "start_time": time.time(),
     }
-    thread = threading.Thread(
-        target=_run_analyze_background, args=(job_id, job_ids, reanalyze_all), daemon=True)
-    thread.start()
+    spawn_in_workspace(_run_analyze_background, args=(job_id, job_ids, reanalyze_all),
+                       label="Analyze Matches")
     return jsonify({"success": True, "job_id": job_id, "message": "Analysis started"})
 
 

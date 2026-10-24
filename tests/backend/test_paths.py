@@ -67,20 +67,21 @@ def test_result_is_cached(monkeypatch):
 def test_all_gitignored_data_paths_share_the_same_root():
     # Every module that resolves a gitignored data/config file must agree on the
     # same root, so the database and the job/LLM/runtime configs can never drift
-    # apart again the way they did before this fix.
+    # apart again the way they did before this fix. Per-workspace files resolve
+    # through utils/backend/workspaces/paths.py, which hangs off the same root.
     from utils.backend.database.config import DATABASE_PATH
-    from utils.backend.scrapers.job_filter import JOBS_CONFIG_PATH as job_filter_path
-    from utils.backend.scrapers.task_generator import JOBS_CONFIG_PATH as task_gen_path
-    from utils.backend.routes.config_routes import CONFIG_PATH as jobs_route_path
     from utils.backend.llm.config import CONFIG_PATH as llm_endpoint_path
     from utils.backend.recommend.runtime_config import CONFIG_PATH as runtime_path
+    from utils.backend.workspaces import paths as ws_paths
+    from utils.backend.workspaces import root as ws_root
 
+    ws_root.set_root_override(None)  # the real root, not the suite's temporary one
     root = str(paths.get_project_root())
     for path in (
         str(DATABASE_PATH),
-        job_filter_path,
-        task_gen_path,
-        jobs_route_path,
+        ws_paths.db_path("internships"),
+        ws_paths.jobs_config_path("internships"),
+        ws_paths.jobs_config_path("part-time"),
         llm_endpoint_path,
         runtime_path,
     ):

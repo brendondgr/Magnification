@@ -6,7 +6,7 @@ Operational rules for working in this repository. Read alongside `docs/skills/gl
 
 - **Manager:** `uv` (Python ≥ 3.12). Do not use pip/conda in committed instructions.
 - **Virtualenv:** managed by `uv` (`.venv/`, gitignored).
-- **Config files:** `jobs_config.json`, `llm_config.json`, `llm_endpoint_config.json`, and `runtime_config.json` are runtime config and are **gitignored**. There are no required environment variables today, so no `.env.example` is maintained. If env vars are introduced later, add `.env.example` and document them here.
+- **Config files:** `jobs_config.json`, `llm_config.json`, `llm_endpoint_config.json`, `runtime_config.json` and `workspaces.json` are runtime config and are **gitignored**. There are no required environment variables (the optional `PORT`, `FLASK_DEBUG` and `MAGNIFICATION_WORKSPACE_ROOT` are documented below), so no `.env.example` is maintained.
 - **Shared data root across worktrees:** the SQLite database (`data/magnificiation.db`) and every
   gitignored `config/*.json` file resolve through `utils/backend/paths.get_project_root()`, which
   uses `git rev-parse --git-common-dir` to find the **one** project root shared by the main checkout
@@ -14,6 +14,17 @@ Operational rules for working in this repository. Read alongside `docs/skills/gl
   unavailable). Do not reintroduce a bare `Path(__file__).resolve().parents[N]` for a gitignored
   runtime path — git worktrees do not share untracked files, so that pattern silently gives each
   worktree its own empty, disconnected database/config. See `docs/plans/shared-data-root.md`.
+- **Workspaces:** each workspace (a separate search) has its own database, `jobs_config.json`,
+  `document_guidance.json`, PDF cache and daily-search stamp, resolved through
+  `utils/backend/workspaces/paths.py` on top of the shared root. The registry is
+  `config/workspaces.json` (absent until a second workspace is created). The original
+  `internships` workspace keeps the legacy paths (`data/magnificiation.db`,
+  `config/jobs_config.json`, ...); every other workspace lives in `data/workspaces/<slug>/`, and a
+  removed one is moved to `data/workspaces/.trash/`. The LLM endpoint, decision-model and runtime
+  configs stay shared. See `docs/plans/workspaces-multi-profile.md`.
+- **`MAGNIFICATION_WORKSPACE_ROOT`** (optional) points every workspace path at another directory —
+  use it to run a throwaway preview server that can't touch the real workspaces. Tests do the same
+  through the autouse `tmp_workspace_root` fixture in `tests/conftest.py`.
 
 ### Recommendation dependencies (fastembed / BM25 / PDF)
 
@@ -98,14 +109,19 @@ enabled, so user units start at boot). Units + installer live in
   scrape. On boot and once per day it runs the scrape **only if the LLM is
   reachable** (`GET {base_url}/models` from `config/llm_endpoint_config.json`);
   otherwise it re-checks every 10 min up to 6 times (~1 h), then skips the day.
-  A once-per-day stamp (`data/daily_search_state.json`) prevents duplicate runs.
+  It searches every workspace whose daily search is on, one after another in run
+  order (Options → Workspaces). Each workspace has its own once-per-day stamp
+  (`data/daily_search_state.json` for Internships, `data/workspaces/<slug>/daily_search_state.json`
+  otherwise), so duplicate runs are skipped per workspace and one failing doesn't stop the next.
   Runner: `utils/backend/scheduler` (`python -m utils.backend.scheduler`). See
-  `docs/plans/systemd-daily-search.md`.
+  `docs/plans/systemd-daily-search.md` and `docs/plans/workspaces-multi-profile.md`.
 
 | Task | Command |
 | --- | --- |
 | Install + enable both (from the checkout to run) | `deploy/systemd/install.sh` (`--now` also starts the web app now) |
-| Manage the app | `jobs start` · `jobs restart` · `jobs stop` · `jobs status` · `jobs logs [-f]` · `jobs search` (also `jobsctl <cmd>`) |
+| Manage the app | `jobs start` · `jobs restart` · `jobs stop` · `jobs status` · `jobs logs [-f]` · `jobs search [workspace]` · `jobs workspaces` (also `jobsctl <cmd>`) |
+| Run one workspace's search now | `.venv/bin/python -m utils.backend.scheduler --force --workspace part-time` |
+| List workspaces + which run daily | `.venv/bin/python -m utils.backend.scheduler --list` |
 | Web app status / logs | `systemctl --user status magnification-web.service` · `journalctl --user -u magnification-web.service -e` |
 | Probe the LLM gate (no scrape) | `.venv/bin/python -m utils.backend.scheduler --check-llm` |
 | Force a scrape now (bypass daily guard) | `.venv/bin/python -m utils.backend.scheduler --force` |

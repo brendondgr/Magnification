@@ -12,7 +12,9 @@
 #   restart      Restart the web app
 #   status       Show web app status
 #   logs [-f]    Show web app logs (-f / follow to tail live)
-#   search       Run the daily job search now (bypasses the once-per-day guard)
+#   search [ws]  Run the daily job search now for every daily workspace, or just
+#                workspace [ws] (bypasses the once-per-day guard)
+#   workspaces   List workspaces and which ones run daily
 #   search-logs  Show the daily-search logs
 #   url          Print the web app URL
 #   help         Show this help
@@ -57,8 +59,17 @@ case "$cmd" in
     fi
     ;;
   search)
-    echo "Running the daily job search now (LLM-gated)..."
+    cd "$REPO_ROOT"
+    if [ -n "${2:-}" ]; then
+      echo "Running the job search now for workspace '$2' (LLM-gated)..."
+      exec "$PYTHON" -m utils.backend.scheduler --force --workspace "$2"
+    fi
+    echo "Running the daily job search now for every daily workspace (LLM-gated)..."
     exec "$PYTHON" -m utils.backend.scheduler --force
+    ;;
+  workspaces)
+    cd "$REPO_ROOT"
+    exec "$PYTHON" -m utils.backend.scheduler --list
     ;;
   search-logs)
     journalctl --user -u "$SCRAPE" -n 200 --no-pager

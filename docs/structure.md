@@ -51,13 +51,14 @@ Magnification/
 ├── utils/                      # All application Python + frontend assets
 │   ├── backend/
 │   │   ├── paths.py            # get_project_root() — one data/config root shared by every worktree
-│   │   ├── routes/             # The ten blueprints (see docs/routes.md for the full map)
-│   │   ├── scrapers/           # Scraping pipeline + the hide rules (job_filter, bulk_filter; docs/job_scraping.md)
+│   │   ├── workspaces/         # Separate searches: registry, per-workspace paths, current-workspace context
+│   │   ├── routes/             # The eleven blueprints (see docs/routes.md for the full map)
+│   │   ├── scrapers/           # Scraping pipeline, search targets + type filter, hide rules (docs/job_scraping.md)
 │   │   ├── llm/                # OpenAI-compatible client + endpoint config
 │   │   ├── decision/           # Decision-model fit engine: app-managed llama-server + /v1/systemone client
 │   │   ├── recommend/          # Hybrid recommender + the one shared enrichment pass (docs/recommendation.md)
 │   │   ├── agents/             # In-house generation graphs, no LangGraph (see the rationale table below)
-│   │   ├── pdf_compile.py      # Compile document LaTeX → PDF via pdflatex; cached under data/generated_pdfs/
+│   │   ├── pdf_compile.py      # Compile document LaTeX → PDF via pdflatex; cached per workspace
 │   │   ├── database/           # Models, init, CRUD, idempotent migrations (see docs/database.md)
 │   │   └── scheduler/          # LLM-gated daily search runner + CLI (llm_health, daily_runner, __main__)
 │   ├── frontend/
@@ -70,25 +71,27 @@ Magnification/
 │   ├── test_frontend_wiring.py # Served page + job/config API contract
 │   ├── job_scraper.py          # Manual scraper probe (hits the network; not a pytest module)
 │   ├── agents/                 # Generation graphs, orchestrator, guidance, scoring, LaTeX
-│   ├── backend/                # Shared project-root resolution, lazy jobs feed, bulk-filter API
+│   ├── backend/                # Shared project-root resolution, lazy jobs feed, bulk-filter + workspace APIs
 │   ├── database/               # CRUD, migrations, pipeline dates, clear-scope (in-memory engines)
 │   ├── decision/               # Decision server manager, /v1/systemone client, fit engine (fake server)
 │   ├── docs/                   # Doc/skill-pointer + doc-link verification
 │   ├── documents/              # Documents, generation, and PDF-route APIs
-│   ├── frontend/               # Theme-token parity, the loading/motion/a11y contract, the Filter popup wiring
+│   ├── frontend/               # Theme-token parity, the loading/motion/a11y contract, Filter popup + workspace wiring
 │   ├── llm/                    # OpenAI-compatible client + Options API
 │   ├── profile/                # Profile API, blocklists, résumé parsing, skill quick-add
 │   ├── recommend/              # Ranker, BM25, embedder, enrichment, analyze/gap-fill, rescore
-│   ├── scheduler/              # LLM-health probe + once-per-day runner (mocked)
-│   └── scrapers/               # Cleaning, dedupe, iterations, cumulative counts, events, bulk-hide rules
+│   ├── scheduler/              # LLM-health probe + once-per-day, per-workspace runner (mocked)
+│   ├── scrapers/               # Cleaning, dedupe, iterations, counts, events, bulk-hide rules, search targets, type filter
+│   └── workspaces/             # Registry, per-workspace paths, database isolation (temporary roots)
 │
 ├── images/                     # Brand source assets (magnify.svg / magnify.png) + README screenshots/demo
 │
 ├── deploy/                     # Deployment assets (not app code)
-│   ├── bin/                    # jobsctl — `jobs start|stop|restart|status|logs|search` app-control wrapper
+│   ├── bin/                    # jobsctl — `jobs start|stop|restart|status|logs|search [ws]|workspaces` app-control wrapper
 │   └── systemd/                # User units: web app (magnification-web.service) + LLM-gated daily search (.service/.timer) + install.sh/uninstall.sh
 │
-└── data/                       # SQLite database + local data (gitignored)
+└── data/                       # SQLite databases + local data (gitignored): the Internships workspace at the
+                                #   top level, every other workspace in data/workspaces/<slug>/
 ```
 
 ## Top-Level Rationale
@@ -100,15 +103,16 @@ Magnification/
 | `docs/skills/` | Canonical skill definitions; agent folders only point here. |
 | `.claude/`, `.agents/`, `.cursor/` | Tool-specific pointer files. No canonical content. |
 | `utils/backend/` | API routes, scraping pipeline, database layer, the cover-letter/résumé generation graphs, and the scheduled daily-search runner. |
-| `utils/backend/agents/` | In-house, plain-Python agents (no LangGraph): `orchestrator.py` drives a node pipeline with progress events and semi-automatic checkpoints; `context.py` loads the job, analysis, and profile; `nodes_shared.py` + `nodes_cover_letter.py` / `nodes_resume.py` hold the nodes; `service.py` runs a graph in a daemon thread; `latex.py` renders the result deterministically. Both graphs are steered by the single editable **Document Guidance** (`document_guidance.py`, persisted to `config/document_guidance.json`) on the first pass and every refine, and `utils/backend/pdf_compile.py` compiles the LaTeX to a cached PDF. (The former ingestion agent and the Behavioral/Writing/Template subsystems were retired — see `docs/plans/documents-sidebar-simplify.md`.) |
+| `utils/backend/agents/` | In-house, plain-Python agents (no LangGraph): `orchestrator.py` drives a node pipeline with progress events and semi-automatic checkpoints; `context.py` loads the job, analysis, and profile; `nodes_shared.py` + `nodes_cover_letter.py` / `nodes_resume.py` hold the nodes; `service.py` runs a graph in a daemon thread; `latex.py` renders the result deterministically. Both graphs are steered by the single editable **Document Guidance** (`document_guidance.py`, persisted to the workspace's `document_guidance.json`) on the first pass and every refine, and `utils/backend/pdf_compile.py` compiles the LaTeX to a cached PDF. (The former ingestion agent and the Behavioral/Writing/Template subsystems were retired — see `docs/plans/documents-sidebar-simplify.md`.) |
 | `utils/backend/decision/` | The default job-fit engine: `config.py` (`config/decision_config.json`), `server.py` (starts, reuses, idles out and stops a dedicated `llama-server` serving a decision model such as d3-mini), `client.py` (`POST /v1/systemone`), `fit.py` (the "should the candidate apply?" question → 0-100 score). See `docs/recommendation.md` and `docs/plans/decision-models.md`. |
-| `utils/backend/scheduler/` | LLM-gated, once-per-day job-search runner + CLI invoked by the systemd units. |
+| `utils/backend/workspaces/` | Separate, switchable searches. `registry.py` (`config/workspaces.json`: list, active, name, daily search, order; trash instead of delete), `paths.py` (each workspace's database, `jobs_config.json`, guidance, PDF cache and daily stamp; the legacy `internships` workspace keeps today's paths), `context.py` (current workspace, `use_workspace`, thread pinning, busy tasks), `service.py` (create-from-another, summaries, safe trash). See `docs/plans/workspaces-multi-profile.md`. |
+| `utils/backend/scheduler/` | LLM-gated, once-per-day job-search runner + CLI invoked by the systemd units; runs every workspace whose daily search is on, in order. |
 | `deploy/systemd/` | Systemd **user** units + installer for the web app on boot and the automated daily search (see `deploy/systemd/README.md`). |
 | `utils/frontend/` | The single served page (`templates/index.html`) and its static assets (`static/js/dc-runtime.js`, `static/img/`). No build step, no partials. |
 | `images/` | Source brand assets plus README media. `images/magnify.svg` is the canonical logo; the copy served to the browser lives at `utils/frontend/static/img/magnify.svg`. `FullBodyScreenshot.png` / `InProgressJobSearch.png` are the README screenshots, and `FullAppOverview-web.webm` / `.mp4` are the compressed walkthrough (1280×660, 24 fps — re-encode any new capture the same way; the full-size master stays out of git via `.gitignore`). |
 | `utils/LocalLLM/` | Self-contained local-LLM management library. |
 | `tests/` | Lightweight, area-grouped tests. |
-| `data/` | Local SQLite DB and runtime data (gitignored). |
+| `data/` | Local SQLite databases and runtime data (gitignored). `data/magnificiation.db` is the Internships workspace; others live in `data/workspaces/<slug>/`, and removed ones in `data/workspaces/.trash/`. |
 
 ## Conventions
 

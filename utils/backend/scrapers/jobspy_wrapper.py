@@ -14,6 +14,8 @@ import math
 
 from jobspy import scrape_jobs
 
+from .type_filter import normalize_is_remote, normalize_job_type
+
 from .scraper_config import (
     SUPPORTED_SITES,
     DEFAULT_RESULTS_WANTED,
@@ -42,6 +44,9 @@ class JobScrapeTask:
     location: Optional[str] = None
     job_type: Optional[str] = None  # jobspy: fulltime|parttime|internship|contract
     offset: int = 0  # page offset into each site's results — advanced per search iteration
+    distance: Optional[int] = None  # search radius in miles (None = JobSpy's default)
+    is_remote: bool = False  # a remote search target (see search_targets.py)
+    target_label: str = ''  # "Tallahassee, FL (25 mi)" / "Remote", stamped on each result
 
     # Results storage
     jobs_data: List[Dict[str, Any]] = field(default_factory=list, init=False)
@@ -73,6 +78,10 @@ class JobScrapeTask:
                     scrape_args['offset'] = self.offset
                 if self.job_type:
                     scrape_args['job_type'] = self.job_type
+                if self.distance:
+                    scrape_args['distance'] = self.distance
+                if self.is_remote:
+                    scrape_args['is_remote'] = True
 
                 # Special handling for Google
                 if site == 'google' and self.location:
@@ -85,6 +94,8 @@ class JobScrapeTask:
                 if jobs_df is not None and not jobs_df.empty:
                     # Add search metadata to the DataFrame
                     jobs_df['search_term'] = self.job_title
+                    jobs_df['search_target'] = self.target_label
+                    jobs_df['target_remote'] = self.is_remote
                     
                     # Convert to list of dictionaries
                     records = jobs_df.to_dict('records')
@@ -301,4 +312,6 @@ def normalize_job_data(raw_job: Dict[str, Any]) -> Dict[str, Any]:
         'compensation': compensation,
         'site': raw_job.get('site', ''),
         'search_term': raw_job.get('search_term', ''),
+        'job_type': normalize_job_type(raw_job.get('job_type')),
+        'is_remote': normalize_is_remote(raw_job.get('is_remote')),
     }

@@ -7,16 +7,18 @@ migration only patches pre-existing databases. It is safe to run on every startu
 """
 
 import sqlite3
+from pathlib import Path
 
 from .config import DATABASE_PATH
 
 
-def migrate() -> None:
+def migrate(db_path=None) -> None:
     """Add ``profiles.favorite_companies`` if missing. No-op when the DB or table is absent."""
-    if not DATABASE_PATH.exists():
+    db_path = Path(db_path) if db_path is not None else DATABASE_PATH
+    if not db_path.exists():
         return
 
-    conn = sqlite3.connect(DATABASE_PATH)
+    conn = sqlite3.connect(db_path)
     try:
         cursor = conn.cursor()
         cursor.execute(

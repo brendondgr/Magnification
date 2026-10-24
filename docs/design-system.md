@@ -249,7 +249,7 @@ token color in both themes. Keep new icons to that same shape and stroke weight.
 
 ## Domain Vocabulary (UI copy)
 
-Use concrete job-hunt terms: *New Jobs*, *Tracker*, *Applied / Interviewing / Offers / Rejected / Ghosted*, *Find Jobs*, *Ignore*, *job detail*, *compensation*, *location*, *source/board*. Avoid generic phrases like "boost productivity" or "all-in-one platform."
+Use concrete job-hunt terms: *New Jobs*, *Tracker*, *Applied / Interviewing / Offers / Rejected / Ghosted*, *Find Jobs*, *Ignore*, *job detail*, *compensation*, *location*, *source/board*. A separate search with its own data is a **workspace** (e.g. "Internships", "Part-Time"); **Profile** stays reserved for the candidate profile inside a workspace, so the two never share a word. Avoid generic phrases like "boost productivity" or "all-in-one platform."
 
 ## Required UI States
 
@@ -272,6 +272,13 @@ Every view must design: **loading, empty, partial-data, error, success,** and **
 - Touch controls reach 44×44px through a `@media (pointer:coarse)` floor rather than by inflating
   the desktop density.
 - Single-column card flow on mobile; multi-column grid / kanban on wider viewports.
+- The header **workspace switcher** is the one header control besides Find Jobs that stays on
+  phones (the active workspace changes every view). Below 880px the wordmark is hidden and the
+  switcher is capped at 128px (name truncated with an ellipsis), so logo + switcher + Find Jobs
+  fit a 375px header without horizontal scroll. Its popover is anchored under the header at
+  `min(380px, 100vw - 32px)`.
+- Board signals (**Remote**, **Part-time**) ride inside the card's existing location chip in the
+  accent text color instead of adding a row, so the pinned row rhythm is unchanged.
 - Tap targets ≥ 44×44px; the job-detail slide-over and modals must not trap focus or hide the active input behind the mobile keyboard.
 
 ## Recommendation Match Surfaces

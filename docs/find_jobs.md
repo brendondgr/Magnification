@@ -7,8 +7,9 @@ page `utils/frontend/templates/index.html`; the backend side is
 
 ## Config storage
 
-Find Jobs settings persist to `config/jobs_config.json`, loaded/saved via `GET /api/config/load`
-and `POST /api/config/save` (`config_routes.py`). The file is **gitignored** (see
+Find Jobs settings persist to the **active workspace's** `jobs_config.json` (`config/jobs_config.json`
+for the Internships workspace, `data/workspaces/<slug>/config/jobs_config.json` for the others),
+loaded/saved via `GET /api/config/load` and `POST /api/config/save` (`config_routes.py`). The file is **gitignored** (see
 `.gitignore`) — it is a per-install search configuration, not checked-in data. If the file is
 missing, `load_jobs_config()` returns an in-memory default (empty terms/titles, all five sites,
 `hours_old: 24`, `results_wanted: 20`, `max_iterations: 1`).
@@ -22,8 +23,10 @@ missing, `load_jobs_config()` returns an in-memory default (empty terms/titles, 
 | `description_keywords` | `string[]` or `string[][]` | Keyword filter applied to job descriptions after scraping. Flat list = OR; list of lists = AND across groups, OR within each group (`job_filter.apply_keyword_filter`). The modal always saves the list-of-lists form ("AND groups" UI). |
 | `sites` | `string[]` | Job boards to query. Valid values: `indeed`, `linkedin`, `glassdoor`, `zip_recruiter`, `google` (`SUPPORTED_SITES`). |
 | `countries` | `string[]` | Zero or more countries (e.g. `"USA"`). One scrape task runs per title × country via jobspy's `country_indeed`; empty defaults to a single default country. |
-| `location` | `string` | Optional free-text city/remote filter passed to jobspy alongside the country selector. |
-| `job_type` | `string \| null` | One of `fulltime` / `internship` / `contract` / `parttime`, passed straight to jobspy's `job_type` filter; `null`/absent = no filter. |
+| `search_locations` | `object[]` | Search targets, each run as **its own search** (one task per term × country × target): `{location, distance}` searches within `distance` miles (1–200, default 25) of a place; `{remote: true}` searches remote jobs in the selected countries. Empty = anywhere in the countries. See `scrapers/search_targets.py`. |
+| `location` | `string` | Legacy single location, used only when `search_locations` is empty (passed through to jobspy unchanged, no radius). The modal now saves `""` here and converts a legacy value into a target on load ("Remote" → the Remote target, anything else → a 25-mile radius). |
+| `job_type` | `string \| null` | One of `fulltime` / `internship` / `contract` / `parttime`, passed to jobspy's `job_type` filter; `null`/absent = no filter. Indeed drops this filter whenever `hours_old` is set (always, here) — see `strict_job_type`. |
+| `strict_job_type` | `bool` | Re-apply `job_type` after the scrape: keep a listing when the board's type includes it, or (type unknown) its title/description says so ("part-time", "hours per week", ...). LinkedIn listings, filtered server-side, are only dropped when they explicitly carry another type. Remote targets likewise drop on-site Indeed listings. See `scrapers/type_filter.py`. |
 | `hours_old` | `int` | Max posting age in hours. UI maps a 6-step age slider to `[24, 72, 168, 336, 504, 720]`. |
 | `results_wanted` | `int` | Results requested per term per site, per pass. |
 | `max_iterations` | `int` | Number of scrape passes (clamped to 1–5 server-side). Each pass pages deeper by advancing jobspy's `offset` by `results_wanted`, surfacing additional unique jobs; cross-pass duplicates are dropped by in-batch + database dedup. |
@@ -36,8 +39,8 @@ The active profile's `job_titles` and `keyword_groups` take precedence over the 
 **Title (search terms)** and **Description keyword groups** — so the modal always reflects the
 latest built profile rather than a stale saved search — and it re-fetches every time the modal
 opens. If the profile has no titles/keyword groups, it falls back to the saved
-`search_terms`/`job_titles` and `description_keywords`. `sites`, `countries`, `location`,
-`job_type`, `results_wanted`, `max_iterations`, and `use_llm` are always taken from the saved
+`search_terms`/`job_titles` and `description_keywords`. `sites`, `countries`, the locations,
+`job_type`, `strict_job_type`, `results_wanted`, `max_iterations`, and `use_llm` are always taken from the saved
 config (or current UI state / defaults if unset). When prefilled from the profile, the modal
 shows a "★ Prefilled from your active profile" hint above the keyword groups.
 

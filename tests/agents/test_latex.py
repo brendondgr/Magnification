@@ -120,7 +120,6 @@ def test_resume_compiles_with_bullets_and_symbols(tmp_path):
 @_needs_tex
 def test_compile_pdf_caches_and_errors(tmp_path, monkeypatch):
     from utils.backend import pdf_compile
-    monkeypatch.setattr(pdf_compile, "_CACHE_DIR", tmp_path)
     tex = latex.build_cover_letter_tex({"candidate": {"name": "Jane Doe"},
                                         "styled_draft": "Dear Team,\n\nHello.\n\nBest,\nJane"})
     p1 = pdf_compile.compile_pdf(123, tex)

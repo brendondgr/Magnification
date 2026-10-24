@@ -15,6 +15,20 @@ JSON-over-HTTP contracts for the Flask blueprints. All endpoints return JSON unl
 
 - `GET /api/help` (alias `GET /api`) → `{note, count, routes:[{path, methods, summary, doc}, ...]}` for every `/api` route, sorted by path. It is built from Flask's `url_map` and each view's docstring at request time, so it cannot drift from the code. `summary` is the docstring's first paragraph on one line (empty for the few views without a docstring), and `methods` omits `HEAD`/`OPTIONS`. `note` tells the caller that GET routes are read-only and names the two starting points for job data.
 
+## Workspaces (`workspace_bp`)
+
+A workspace is a separate search with its own database, `jobs_config.json`, Document Guidance, PDF
+cache and daily-search stamp. Every endpoint outside this section reads and writes the **active**
+workspace. A workspace entry is `{slug, name, daily_search, order, active, legacy, created_at?, job_count,
+last_daily: {date, status, at} | null}`; `job_count` counts non-hidden jobs. Errors are
+`{success: false, message}`.
+
+- `GET /api/workspaces` → `{success, active, workspaces:[entry, ...], busy:[{label, workspace, blocks_switch, started_at}]}`, in run order. `busy` lists the running Find Jobs / Analyze Matches tasks that block a switch.
+- `POST /api/workspaces` — body: `{name, clone_from?, copy?: {profile=true, search=false, guidance=true}, daily_search?=false}` → `201` with the listing plus `workspace: {...entry, copied: ["profile"|"search"|"guidance", ...]}`. Copies only the chosen parts of `clone_from` (the active candidate profile, `jobs_config.json`, Document Guidance); jobs, analyses, the tracker and documents always start empty. Does not activate the new workspace. `400` for a blank/over-60-character name or an unknown `clone_from`.
+- `PATCH /api/workspaces/<slug>` — body: any of `{name, daily_search, order}` (`order` is the 1-based run position) → the listing. `404` unknown slug, `400` invalid name.
+- `POST /api/workspaces/<slug>/activate` → the listing with the new `active`. `409 {success: false, message, busy}` while a blocking task runs (re-activating the current workspace is allowed). `404` unknown slug.
+- `DELETE /api/workspaces/<slug>` → the listing plus `trashed_to` (where the folder was moved, or `null`). Nothing is hard-deleted. `400` for the legacy `internships` workspace, the active workspace, or one with a task running; `404` unknown slug.
+
 ## Config
 
 - `GET /api/config/load` → current job-search configuration object (titles, filters, locations).
@@ -115,8 +129,8 @@ Guidance — see `docs/plans/documents-sidebar-simplify.md`.)
 
 ## Document Guidance (`guidance_bp`)
 
-The single editable house-style document (`config/document_guidance.json`, resolved through the
-shared project root) injected into every cover-letter and résumé generation and refine. Default =
+The single editable house-style document (the active workspace's `document_guidance.json`; the
+legacy workspace's is `config/document_guidance.json`) injected into every cover-letter and résumé generation and refine. Default =
 the cover-letter Winning Formula + résumé tailoring principles.
 
 - `GET /api/document-guidance` → `{success, guidance, is_default}`.

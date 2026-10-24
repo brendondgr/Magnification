@@ -10,17 +10,19 @@ the key was normalized.
 """
 
 import sqlite3
+from pathlib import Path
 from collections import defaultdict
 
 from .config import DATABASE_PATH
 from .job_keys import job_key
 
 
-def migrate() -> int:
+def migrate(db_path=None) -> int:
     """Hide duplicate visible jobs; returns how many were hidden. No-op without the jobs table."""
-    if not DATABASE_PATH.exists():
+    db_path = Path(db_path) if db_path is not None else DATABASE_PATH
+    if not db_path.exists():
         return 0
-    conn = sqlite3.connect(DATABASE_PATH)
+    conn = sqlite3.connect(db_path)
     try:
         cur = conn.cursor()
         cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='jobs'")

@@ -5,8 +5,28 @@ How data enters, moves through, and reaches the UI. Source: `utils/backend/`, `a
 ## Sources
 
 - **Job boards** via `python-jobspy` and a custom LinkedIn description scraper — the primary external data source.
-- **SQLite database** (`data/*.db`) — the durable store for scraped jobs and their tracker status.
-- **JSON config files** — `jobs_config.json` (search titles/filters) and `llm_config.json` (local-LLM settings); both gitignored.
+- **SQLite databases** — one per workspace (`data/magnificiation.db` for Internships,
+  `data/workspaces/<slug>/magnificiation.db` for the others): the durable store for scraped jobs,
+  the candidate profile, analyses, tracker status and documents.
+- **JSON config files** — per workspace: `jobs_config.json` (search terms, locations, job type,
+  filters) and `document_guidance.json`; shared: `workspaces.json` (the registry),
+  `llm_endpoint_config.json`, `decision_config.json`, `runtime_config.json`, and `llm_config.json`
+  (local-LLM settings). All gitignored.
+
+## Workspaces
+
+```
+Header switcher → POST /api/workspaces/<slug>/activate → config/workspaces.json (active)
+      → page reload → every API call now reads/writes that workspace's database + config
+Daily timer → scheduler.run_daily_search → for each workspace with daily_search on, in order:
+      use_workspace(slug) → execute_full_scraping_workflow → that workspace's database + stamp
+```
+
+`init_db.SessionLocal` and `workspaces.paths` resolve "the current workspace" per call: a
+`use_workspace` pin (scheduler, background threads) wins over the registry's active workspace.
+Scrape / Analyze Matches / generation threads are started with `spawn_in_workspace`, so they keep
+writing to the workspace that started them even if the user switches; a switch is refused (409)
+while a scrape or Analyze Matches run is going.
 - **Local LLM** — `utils/LocalLLM` manages model files and a local llama server.
 
 ## Scrape Pipeline (write path)
@@ -14,7 +34,9 @@ How data enters, moves through, and reaches the UI. Source: `utils/backend/`, `a
 ```
 Find Jobs modal → POST /api/scrape/start
       → scraping_service.execute_full_scraping_workflow (orchestrator)
-          → task_generator → jobspy_wrapper (concurrent_scraper)
+          → task_generator → search_targets (one search per location / Remote)
+          → jobspy_wrapper (concurrent_scraper: term × country × target)
+          → type_filter (re-apply job type / remote that Indeed drops with hours_old)
           → data_processor.deduplicate_jobs (in-batch, within/across job sites, by normalized
             Title+Company — database/job_keys.job_key folds "Amazon.com"/"Amazon Science" → "amazon")
           → database/operations.get_existing_job_keys (drop jobs already tracked, same
@@ -255,7 +277,8 @@ non-fatal (a scrape still succeeds if the embedding model is unavailable).
 ## Document Guidance Flow
 
 Both generation graphs are steered by one **editable Document Guidance** document — plain text held
-in `config/document_guidance.json` (resolved through the shared project root), with a built-in
+in the active workspace's `document_guidance.json` (`config/document_guidance.json` for
+Internships; resolved through the shared project root), with a built-in
 default (the cover-letter Winning Formula + résumé tailoring principles). It is edited from the
 Profile sidebar's **Guidance** tab and injected into every generation and refine:
 

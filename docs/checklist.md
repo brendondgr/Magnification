@@ -34,6 +34,12 @@ this file no longer repeats them.
 
 - [ ] **Company tracking, second layer** — the user plans a second company-level feature on top of
   favorites (`docs/plans/favorite-companies.md`); not yet specified.
+- [ ] **Per-workspace runtime settings (if wanted)** — score weights, LLM coverage and the fit
+  engine are shared by every workspace (`config/runtime_config.json`). Moving `runtime_config.json`
+  into the workspace folder is the whole change if different searches should rank differently.
+  See `docs/plans/workspaces-multi-profile.md`.
+- [ ] **`index.html` keeps growing** — 4,100+ lines after the workspace UI, far over the 800-line
+  cap. The planned React rebuild is the fix; until then new UI keeps landing in the one export.
 - [ ] **Favorites management** — starred companies can only be un-starred from one of their jobs;
   there is no list of them in the Profile panel yet.
 - [ ] **Decision-model follow-ups** (`docs/plans/decision-models.md`), deferred from the first
@@ -68,6 +74,8 @@ never been exercised against live services, and cannot be from this environment:
   status stream with faked boards.
 - [ ] **`pdflatex` on the host** is needed for PDF preview/download; without it `/api/documents/<id>/pdf`
   returns 422 and only the raw `/tex` source is available.
+- [ ] **A live part-time / remote scrape** is needed to judge how much the post-scrape type filter
+  drops from Indeed and how many LinkedIn part-time listings arrive with no type.
 - [ ] **The daily systemd scrape** has never fired a real run. The gate, retry, once-per-day stamp,
   and scrape invocation are covered by mocked tests plus a live `--check-llm` probe.
 
@@ -113,6 +121,7 @@ linked plan for the details.
 | UI | Recommendation-era UI refinements (match breakdown, résumé drop zone, activity feed) | `ui-recommendation-refinements.md` |
 | UI | Frontend redesign wired to the API (the current single-page export) | `2026-06-30-frontend-redesign-wiring.md` |
 | Platform | Shared data root across worktrees (fixed the vanishing-profile bug) | `shared-data-root.md` |
+| Platform | Workspaces — separate searches with their own database/config, header switcher, per-workspace daily search, local + remote search targets, post-scrape job-type/remote enforcement | `workspaces-multi-profile.md` |
 | Platform | Scoped database clear (full ∣ jobs only) | `clear-db-options.md` |
 | Docs | `docs/` established as the single source of truth; skills + pointers | `2026-06-30-skills-and-docs-initialization.md` |
 | Docs | Documentation purge and rewrite (this pass) | `documentation-purge-and-rewrite.md` |

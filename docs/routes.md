@@ -23,12 +23,25 @@ partial-fetching endpoints.
 | `#/saved` | Saved |
 | `#/tracker` | Tracker |
 
+## Workspace API (`workspace_bp`)
+
+Every other API acts on the **active workspace** (its own database and `jobs_config.json`); these
+routes list, create and switch workspaces. See `docs/plans/workspaces-multi-profile.md`.
+
+| Path | Method | Purpose |
+| --- | --- | --- |
+| `/api/workspaces` | GET | List workspaces (run order, active, job count, last daily search) and blocking tasks |
+| `/api/workspaces` | POST | Create a workspace, optionally copying another's profile / search / guidance |
+| `/api/workspaces/<slug>` | PATCH | Rename, toggle the daily search, or reorder |
+| `/api/workspaces/<slug>/activate` | POST | Switch the app to this workspace (409 while Find Jobs / Analyze Matches runs) |
+| `/api/workspaces/<slug>` | DELETE | Move the workspace's folder to `data/workspaces/.trash/` (not the legacy or active one) |
+
 ## Config API (`config_bp`)
 
 | Path | Method | Purpose |
 | --- | --- | --- |
-| `/api/config/load` | GET | Load job-search config (`jobs_config.json`) |
-| `/api/config/save` | POST | Save job-search config |
+| `/api/config/load` | GET | Load the active workspace's job-search config (`jobs_config.json`) |
+| `/api/config/save` | POST | Save the active workspace's job-search config |
 
 ## Scrape API (`scrape_bp`)
 
@@ -49,7 +62,7 @@ partial-fetching endpoints.
 | `/api/jobs/<int:job_id>/ignore` | PATCH | Hide/ignore a job |
 | `/api/jobs/<int:job_id>/save` | PATCH | Save/unsave a job (the Saved lane) |
 | `/api/jobs/<int:job_id>/status` | PATCH | Update application/tracker status |
-| `/api/database/clear` | POST | Clear the database (`scope`: `full` \| `jobs`) |
+| `/api/database/clear` | POST | Clear the **active workspace's** database (`scope`: `full` \| `jobs`); other workspaces are untouched |
 
 ## LLM API (`llm_bp`, prefix `/api`)
 

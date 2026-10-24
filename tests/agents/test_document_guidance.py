@@ -1,9 +1,8 @@
 """
 Tests for the editable Document Guidance store (``agents/document_guidance.py``) and its API.
 
-The store is exercised against an isolated temp config path (never the real
-``config/document_guidance.json``) so the developer's live guidance is untouched. The route test
-runs on the same isolated path via monkeypatch.
+The store is exercised against the suite's temporary workspace root (``tests/conftest.py``), never
+the real ``config/document_guidance.json``, so the developer's live guidance is untouched.
 """
 
 import json
@@ -11,13 +10,12 @@ import json
 import pytest
 
 from utils.backend.agents import document_guidance as dg
+from utils.backend.workspaces.paths import guidance_path
 
 
 @pytest.fixture()
-def temp_config(tmp_path, monkeypatch):
-    path = tmp_path / "document_guidance.json"
-    monkeypatch.setattr(dg, "CONFIG_PATH", str(path))
-    return path
+def temp_config():
+    return guidance_path()
 
 
 def test_default_when_no_override(temp_config):

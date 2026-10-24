@@ -2,15 +2,24 @@
 
 SQLite via SQLAlchemy ORM. Source: `utils/backend/database/`.
 
-The database file lives at `<project_root>/data/magnificiation.db` (see `config.py`;
-`DATABASE_URL` is a plain `sqlite:///` path). `PROJECT_ROOT` is resolved by
-`utils/backend/paths.get_project_root()`, which shells out to `git rev-parse --git-common-dir`
-so the **main checkout and every git worktree share the same `data/`** — a worktree-relative
-`__file__` path would otherwise point at that worktree's own empty directory. `init_database()`
-(called once at app startup) runs `Base.metadata.create_all()` — creating any missing tables —
-and then `_run_migrations()`, a fixed sequence of idempotent additive migrations that patch
-pre-existing databases with columns added after their creation. Both are safe to call on every
-startup.
+There is **one database file per workspace** (a separate search; see
+`docs/plans/workspaces-multi-profile.md`). The original Internships workspace's database stays at
+`<project_root>/data/magnificiation.db`; every other workspace's is
+`<project_root>/data/workspaces/<slug>/magnificiation.db` (`workspaces.paths.db_path`).
+`PROJECT_ROOT` is resolved by `utils/backend/paths.get_project_root()`, which shells out to
+`git rev-parse --git-common-dir` so the **main checkout and every git worktree share the same
+`data/`** — a worktree-relative `__file__` path would otherwise point at that worktree's own empty
+directory.
+
+`init_db.py` keeps one engine and session factory per database path. `SessionLocal()` (what
+`get_db_context()` calls) opens a session on the **current workspace's** database — the one pinned
+with `workspaces.context.use_workspace`, else the registry's active one — so no table carries a
+workspace id and every query is isolated by file. The first time a workspace's database is used,
+`Base.metadata.create_all()` creates any missing tables and `_run_migrations(db_path)` runs a fixed
+sequence of idempotent additive migrations that patch pre-existing databases with columns added
+after their creation. `init_database()` (called at app startup for the active workspace) does the
+same and is safe to call repeatedly. `reset_database()` / `drop_all_tables()` act on the current
+workspace only.
 
 ## Models (`models.py`)
 
@@ -26,6 +35,8 @@ startup.
 | `description` | Text | Full job description |
 | `compensation` | String(255) | Salary/pay string, or empty. Only ever a usable string — the jobspy formatter and `recommend.compensation.clean_compensation` both reject NaN-poisoned/digit-less values before they reach this column. |
 | `compensation_checked` | Integer, default 0 | **Gate flag**: 1 once LLM compensation extraction has run for this job (whether or not pay was found), so a no-pay job isn't re-queried every scrape/"Analyze Matches" run. A forced reanalyze re-attempts regardless. |
+| `job_type` | String(64), nullable | What the board said: JobSpy's type list (`"parttime"`, `"fulltime, parttime"`, …). `NULL` when the board didn't say, and for every job scraped before this column existed. |
+| `is_remote` | Integer, nullable | The board's remote flag (1/0), `NULL` when unknown. Exposed as `true`/`false`/`null` by the jobs API. |
 | `industry` | String(64) | Detected industry (fixed taxonomy in `recommend.compensation.INDUSTRIES`), extracted in the same LLM pass as compensation. `NULL` until classified. |
 | `industry_checked` | Integer, default 0 | **Gate flag**, set only when a label actually came back (unlike `compensation_checked`, which is set unconditionally). Jobs stamped-but-unlabeled by an older code path are re-opened by `migrate_reset_unlabeled_industry`. |
 | `site` | String(50) | Job board the listing came from |
@@ -141,7 +152,7 @@ Deleting a `Job` cascades. Indexes: `idx_generated_documents_job_id`, `idx_gener
 
 ## Migrations (`_run_migrations`, `init_db.py`)
 
-All are idempotent (safe to run on every startup) and no-op when the database file or the target table doesn't exist yet. Run in this order:
+All are idempotent (safe to run on every startup), take the workspace's database path (`migrate(db_path=None)`, defaulting to the legacy `DATABASE_PATH`), and no-op when the database file or the target table doesn't exist yet. Run in this order:
 
 | Module | Adds / repairs |
 | --- | --- |
@@ -152,6 +163,7 @@ All are idempotent (safe to run on every startup) and no-op when the database fi
 | `migrate_job_compensation_checked` | `jobs.compensation_checked` (INTEGER default 0) |
 | `migrate_job_industry` | `jobs.industry` (VARCHAR(64)), `jobs.industry_checked` (INTEGER default 0) |
 | `migrate_analysis_fit_source` | `job_analyses.fit_source` (VARCHAR(16)); existing rows stay NULL (= LLM) |
+| `migrate_job_type_remote` | `jobs.job_type` (VARCHAR(64)), `jobs.is_remote` (INTEGER); existing rows stay NULL |
 | `migrate_job_pipeline_dates` | `jobs.date_first_applied/interview/offer/rejected/ghosted` (TEXT); backfills each from the earliest matching checked `application_statuses.date_reached` |
 | `migrate_clean_bad_compensation` | Data repair: blanks malformed `compensation` strings (e.g. `"USDnan - USDnan hourly"`) via `recommend.compensation.clean_compensation`, and clears `compensation_checked` on the repaired rows so the description extractor re-derives real pay. Runs after the column migrations. |
 | `migrate_hide_duplicate_jobs` | Data repair, every startup: hides (`ignore = 1`, never deletes) visible jobs sharing a `job_key` with another visible job. It keeps one copy per key: saved first, then the longest description, then the oldest |
@@ -193,8 +205,11 @@ a standalone legacy tool (run manually if ever needed against a pre-`site` datab
 
 ## Testing
 
-Tests live in top-level `tests/database/`. Because every worktree shares the one real
-`data/magnificiation.db` (see the intro), tests must never touch it: the standard pattern
+Tests live in top-level `tests/database/`. Because every worktree shares the real databases (see the
+intro), tests must never touch them. The autouse `tmp_workspace_root` fixture in `tests/conftest.py`
+points every workspace path — databases included — at a fresh temporary directory, so an unpatched
+`get_db_context()` in a test lands in a throwaway file (`tests/workspaces/test_db_isolation.py`
+relies on this). The older pattern
 (`tests/database/test_job_saved.py` and siblings) creates an in-memory `sqlite://` engine with
 `StaticPool`, runs `Base.metadata.create_all(bind=engine)`, and `monkeypatch`es
 `init_db.SessionLocal` to a session factory bound to that engine — every `get_db_context()` call

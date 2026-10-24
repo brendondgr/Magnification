@@ -42,6 +42,8 @@ class Job(Base):
             returned a label — so jobs are not re-queried on every run. Mirrors
             ``compensation_checked``; a forced reanalyze re-attempts regardless.
         site: The job board site where the job was found
+        job_type: The board's job type list (e.g. "parttime"), NULL when it didn't say
+        is_remote: The board's remote flag (1/0), NULL when it didn't say
         ignore: Flag to exclude from application tracking (0=track, 1=ignore)
         saved: Flag pinning the job to the Saved lane (0=not saved, 1=saved). Saved jobs
             are hidden from the New Jobs feed and always shown under the Saved tab, even
@@ -69,6 +71,8 @@ class Job(Base):
     industry = Column(String(64), nullable=True)
     industry_checked = Column(Integer, default=0)
     site = Column(String(50), nullable=True)
+    job_type = Column(String(64), nullable=True)  # board's job type ("parttime", ...), NULL = unknown
+    is_remote = Column(Integer, nullable=True)    # board's remote flag (1/0), NULL = unknown
     ignore = Column(Integer, default=0)
     saved = Column(Integer, default=0)
     # Durable, write-once pipeline timestamps (YYYY-MM-DD). Stamped the first time each
