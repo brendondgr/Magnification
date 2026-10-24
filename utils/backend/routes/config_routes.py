@@ -3,15 +3,15 @@ import json
 import os
 from loguru import logger
 
-from ..paths import get_project_root
+from ..workspaces.paths import jobs_config_path
 
 config_bp = Blueprint('config_bp', __name__)
 
-# Shared root (same across the main checkout and every git worktree); see utils/backend/paths.py.
-CONFIG_PATH = str(get_project_root() / "config" / "jobs_config.json")
 
 def load_jobs_config():
-    if not os.path.exists(CONFIG_PATH):
+    """The current workspace's search config (defaults when it has none yet)."""
+    config_path = str(jobs_config_path())
+    if not os.path.exists(config_path):
         # Return default if file doesn't exist (though it should)
         return {
             "search_terms": [],
@@ -24,13 +24,14 @@ def load_jobs_config():
             "location": ""
         }
     try:
-        with open(CONFIG_PATH, 'r') as f:
+        with open(config_path, 'r') as f:
             return json.load(f)
     except Exception as e:
         logger.error(f"Error loading config: {e}")
         return {}
 
 def save_jobs_config(data):
+    config_path = str(jobs_config_path())
     try:
         # Validate data (basic validation)
         if not isinstance(data.get('search_terms'), list):
@@ -39,9 +40,9 @@ def save_jobs_config(data):
             raise ValueError("sites must be a list")
 
         # Ensure the config directory exists before writing (first-run safety)
-        os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
+        os.makedirs(os.path.dirname(config_path), exist_ok=True)
 
-        with open(CONFIG_PATH, 'w') as f:
+        with open(config_path, 'w') as f:
             json.dump(data, f, indent=4)
         return True
     except Exception as e:

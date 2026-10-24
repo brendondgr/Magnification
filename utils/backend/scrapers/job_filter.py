@@ -13,13 +13,10 @@ from typing import List, Dict, Any, Optional
 import logging
 
 from .scraper_config import SUPPORTED_SITES
-from ..paths import get_project_root
+from ..workspaces.paths import jobs_config_path
 
 logger = logging.getLogger(__name__)
 
-# Shared root (same across the main checkout and every git worktree); see utils/backend/paths.py.
-CONFIG_DIR = get_project_root() / "config"
-JOBS_CONFIG_PATH = CONFIG_DIR / "jobs_config.json"
 
 
 def load_filter_config() -> Dict[str, Any]:
@@ -29,12 +26,13 @@ def load_filter_config() -> Dict[str, Any]:
     Returns:
         Dict containing job_titles and description_keywords lists
     """
-    if not JOBS_CONFIG_PATH.exists():
-        logger.warning(f"Filter config not found: {JOBS_CONFIG_PATH}")
+    path = jobs_config_path()  # the current workspace's search config
+    if not path.exists():
+        logger.warning(f"Filter config not found: {path}")
         return {'job_titles': [], 'description_keywords': []}
     
     try:
-        with open(JOBS_CONFIG_PATH, 'r', encoding='utf-8') as f:
+        with open(path, 'r', encoding='utf-8') as f:
             config = json.load(f)
         
         return {

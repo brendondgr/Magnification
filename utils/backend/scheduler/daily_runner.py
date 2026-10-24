@@ -3,7 +3,7 @@
 Behaviour (see ``docs/plans/systemd-daily-search.md``):
 
 * At most one real run per calendar day. A small stamp file under ``data/``
-  (shared across the main checkout and every worktree via ``get_project_root``)
+  (the workspace's own, shared across the main checkout and every worktree)
   records the day as consumed once a run cycle finishes — success *or* give-up.
 * On each invocation the runner re-checks the LLM up to ``max_attempts`` times,
   ``interval_seconds`` apart. The first time the LLM is reachable it runs the
@@ -24,7 +24,7 @@ from typing import Callable, Optional
 
 from loguru import logger
 
-from ..paths import get_project_root
+from ..workspaces.paths import daily_state_path
 from .llm_health import check_pipeline_ready
 
 DEFAULT_MAX_ATTEMPTS = 6
@@ -32,8 +32,8 @@ DEFAULT_INTERVAL_SECONDS = 600  # 10 minutes → 6 attempts ≈ 1 hour
 
 
 def get_state_path() -> Path:
-    """Path of the once-per-day stamp file (in the shared ``data/`` root)."""
-    return get_project_root() / "data" / "daily_search_state.json"
+    """Path of the current workspace's once-per-day stamp file."""
+    return daily_state_path()
 
 
 def _load_state(state_path: Path) -> dict:

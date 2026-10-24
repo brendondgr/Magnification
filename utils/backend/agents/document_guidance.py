@@ -10,9 +10,9 @@ the very next generation — first pass or Application-Mode refine alike.
 
 The default (``DEFAULT_GUIDANCE``) ships the proven structure — the cover-letter *Winning Formula*
 plus truth-preserving résumé-tailoring principles — and is the "Reset to default" baseline. Edits
-persist to a gitignored ``config/document_guidance.json`` resolved through the shared project root
-(same rule as the other ``config/*.json``), so the main checkout and every git worktree read one
-document.
+persist to the current workspace's gitignored ``document_guidance.json``
+(``workspaces.paths.guidance_path``), so each workspace can steer its documents differently while the
+main checkout and every git worktree still read the same file.
 """
 
 import json
@@ -21,10 +21,8 @@ from typing import Dict
 
 from loguru import logger
 
-from ..paths import get_project_root
+from ..workspaces.paths import guidance_path
 
-# Shared root across the main checkout and every git worktree; see utils/backend/paths.py.
-CONFIG_PATH = str(get_project_root() / "config" / "document_guidance.json")
 
 
 # The reset baseline. One shared document with a clearly-labelled section per document kind; each
@@ -84,9 +82,10 @@ def default_guidance() -> str:
 
 def get_guidance() -> str:
     """Return the saved guidance if present and non-empty, else the built-in default."""
-    if os.path.exists(CONFIG_PATH):
+    path = str(guidance_path())
+    if os.path.exists(path):
         try:
-            with open(CONFIG_PATH, "r") as f:
+            with open(path, "r") as f:
                 saved = json.load(f)
             text = saved.get("guidance") if isinstance(saved, dict) else None
             if isinstance(text, str) and text.strip():
@@ -98,10 +97,11 @@ def get_guidance() -> str:
 
 def set_guidance(text: str) -> bool:
     """Persist edited guidance. An empty/blank string clears the override (reverts to default)."""
+    path = str(guidance_path())
     try:
-        os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         payload: Dict[str, str] = {"guidance": text if isinstance(text, str) else ""}
-        with open(CONFIG_PATH, "w") as f:
+        with open(path, "w") as f:
             json.dump(payload, f, indent=4)
         return True
     except Exception as e:
@@ -111,9 +111,10 @@ def set_guidance(text: str) -> bool:
 
 def reset_guidance() -> bool:
     """Remove the saved override so ``get_guidance()`` returns the built-in default."""
+    path = str(guidance_path())
     try:
-        if os.path.exists(CONFIG_PATH):
-            os.remove(CONFIG_PATH)
+        if os.path.exists(path):
+            os.remove(path)
         return True
     except Exception as e:
         logger.error(f"Error resetting document guidance: {e}")

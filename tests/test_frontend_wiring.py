@@ -7,20 +7,18 @@ These exercise the contract the dc-runtime Component relies on:
   * the job + config + database API endpoints return the shapes the
     Component maps into its view model
 
-The tests are self-contained: the job-API test creates a throwaway job and
-deletes it afterwards, and the config test backs up / restores any existing
-user config so it never destroys real data.
+The tests are self-contained: they run against the suite's temporary workspace
+root (tests/conftest.py), so the job-API test's throwaway job and the config
+test's saved config never touch real data.
 """
 
-import os
 import json
-import shutil
 
 import pytest
 
 from app import application
 from utils.backend.database import operations as db_ops
-from utils.backend.routes.config_routes import CONFIG_PATH
+from utils.backend.workspaces.paths import jobs_config_path
 
 
 @pytest.fixture
@@ -369,31 +367,26 @@ def test_document_guidance_endpoint_served(client):
 
 
 def test_config_save_creates_dir_and_roundtrips(client):
-    """Config save must create its dir on first run and load must round-trip."""
-    backup = None
-    if os.path.exists(CONFIG_PATH):
-        backup = CONFIG_PATH + ".bak"
-        shutil.copy2(CONFIG_PATH, backup)
-    try:
-        payload = {
-            "search_terms": ["python developer"],
-            "job_titles": [],
-            "description_keywords": [["react", "typescript"]],
-            "sites": ["indeed", "linkedin"],
-            "hours_old": 72,
-            "results_wanted": 10,
-            "location": "Remote",
-            "use_llm": False,
-        }
-        save = client.post("/api/config/save", json=payload)
-        assert save.status_code == 200
-        assert save.get_json()["success"] is True
-        assert os.path.exists(CONFIG_PATH)
+    """Config save must create its dir on first run and load must round-trip.
 
-        loaded = client.get("/api/config/load").get_json()
-        assert loaded["search_terms"] == ["python developer"]
-        assert loaded["sites"] == ["indeed", "linkedin"]
-        assert loaded["hours_old"] == 72
-    finally:
-        if backup:
-            shutil.move(backup, CONFIG_PATH)
+    Runs against the suite's temporary workspace root (tests/conftest.py), never the real config.
+    """
+    payload = {
+        "search_terms": ["python developer"],
+        "job_titles": [],
+        "description_keywords": [["react", "typescript"]],
+        "sites": ["indeed", "linkedin"],
+        "hours_old": 72,
+        "results_wanted": 10,
+        "location": "Remote",
+        "use_llm": False,
+    }
+    save = client.post("/api/config/save", json=payload)
+    assert save.status_code == 200
+    assert save.get_json()["success"] is True
+    assert jobs_config_path().exists()
+
+    loaded = client.get("/api/config/load").get_json()
+    assert loaded["search_terms"] == ["python developer"]
+    assert loaded["sites"] == ["indeed", "linkedin"]
+    assert loaded["hours_old"] == 72

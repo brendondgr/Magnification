@@ -12,13 +12,10 @@ from dataclasses import dataclass, field
 import logging
 
 from .scraper_config import SUPPORTED_SITES, DEFAULT_RESULTS_WANTED, DEFAULT_HOURS_OLD, DEFAULT_COUNTRY
-from ..paths import get_project_root
+from ..workspaces.paths import jobs_config_path
 
 logger = logging.getLogger(__name__)
 
-# Shared root (same across the main checkout and every git worktree); see utils/backend/paths.py.
-CONFIG_DIR = get_project_root() / "config"
-JOBS_CONFIG_PATH = CONFIG_DIR / "jobs_config.json"
 
 
 @dataclass
@@ -56,11 +53,12 @@ def load_jobs_config() -> Dict[str, Any]:
         FileNotFoundError: If config file doesn't exist
         json.JSONDecodeError: If config file is malformed
     """
-    if not JOBS_CONFIG_PATH.exists():
-        logger.error(f"Config file not found: {JOBS_CONFIG_PATH}")
-        raise FileNotFoundError(f"Config file not found: {JOBS_CONFIG_PATH}")
+    path = jobs_config_path()  # the current workspace's search config
+    if not path.exists():
+        logger.error(f"Config file not found: {path}")
+        raise FileNotFoundError(f"Config file not found: {path}")
     
-    with open(JOBS_CONFIG_PATH, 'r', encoding='utf-8') as f:
+    with open(path, 'r', encoding='utf-8') as f:
         config = json.load(f)
     
     # Validate expected keys exist

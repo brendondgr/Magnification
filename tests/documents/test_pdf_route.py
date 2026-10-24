@@ -38,9 +38,7 @@ def client(monkeypatch, tmp_path):
         raise RuntimeError("endpoint disabled")
     monkeypatch.setattr(context.OpenAIClient, "from_config", _no_endpoint)
 
-    # Redirect the PDF cache to a temp dir so tests never touch the shared data root.
-    from utils.backend import pdf_compile
-    monkeypatch.setattr(pdf_compile, "_CACHE_DIR", tmp_path / "pdfs")
+    # The PDF cache lives under the suite's temporary workspace root (tests/conftest.py).
 
     application.config.update(TESTING=True)
     yield application.test_client()

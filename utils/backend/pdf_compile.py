@@ -20,9 +20,8 @@ from typing import Optional
 
 from loguru import logger
 
-from .paths import get_project_root
+from .workspaces.paths import pdf_cache_dir
 
-_CACHE_DIR = get_project_root() / "data" / "generated_pdfs"
 _ENGINE = "pdflatex"
 _TIMEOUT_SEC = 40
 
@@ -40,12 +39,12 @@ def _source_hash(tex: str) -> str:
 
 
 def _cache_path(doc_id: int, digest: str) -> Path:
-    return _CACHE_DIR / f"doc_{doc_id}_{digest}.pdf"
+    return pdf_cache_dir() / f"doc_{doc_id}_{digest}.pdf"
 
 
 def _prune_stale(doc_id: int, keep: Path) -> None:
     """Drop older PDFs for this doc (previous revisions) so the cache stays one-file-per-doc."""
-    for old in _CACHE_DIR.glob(f"doc_{doc_id}_*.pdf"):
+    for old in pdf_cache_dir().glob(f"doc_{doc_id}_*.pdf"):
         if old != keep:
             try:
                 old.unlink()
@@ -74,7 +73,7 @@ def compile_pdf(doc_id: int, tex: str, *, force: bool = False) -> Path:
     if shutil.which(_ENGINE) is None:
         raise LatexCompileError(f"{_ENGINE} is not installed; cannot render a PDF preview.")
 
-    _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    pdf_cache_dir().mkdir(parents=True, exist_ok=True)
     digest = _source_hash(tex)
     out = _cache_path(doc_id, digest)
     if out.exists() and not force:

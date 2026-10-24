@@ -3,6 +3,7 @@
 import pytest
 
 from utils.backend.decision import server as decision_server
+from utils.backend.workspaces import root as workspace_root
 
 
 @pytest.fixture(autouse=True)
@@ -18,3 +19,18 @@ def _no_real_decision_server(monkeypatch):
         raise decision_server.DecisionUnavailable("decision server disabled in tests")
 
     monkeypatch.setattr(decision_server.manager, "ensure_running", unavailable)
+
+
+@pytest.fixture(autouse=True)
+def tmp_workspace_root(tmp_path_factory):
+    """
+    Point every workspace path (registry, per-workspace database, ``jobs_config.json``, Document
+    Guidance, PDF cache, daily stamp) at a fresh temporary root, so no test can read or write the
+    real ``data/`` or ``config/``. Tests that need the path ask for this fixture by name.
+    """
+    root = tmp_path_factory.mktemp("workspace_root")
+    workspace_root.set_root_override(root)
+    try:
+        yield root
+    finally:
+        workspace_root.set_root_override(None)
