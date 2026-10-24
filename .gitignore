@@ -4,6 +4,8 @@ llm_config.json
 llm_endpoint_config.json
 runtime_config.json
 decision_config.json
+workspaces.json
+document_guidance.json
 llama-dlls/
 
 # Byte-compiled / optimized / DLL files
