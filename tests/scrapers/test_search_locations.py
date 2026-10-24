@@ -84,3 +84,24 @@ def test_tasks_pass_distance_and_remote_to_jobspy(monkeypatch):
     assert local.jobs_data[0]["target_remote"] is False
     assert remote.jobs_data[0]["target_remote"] is True
     assert concurrent_scraper  # imported for the scraper tests above
+
+
+def test_linkedin_queries_carry_the_part_time_words():
+    from utils.backend.scrapers.jobspy_wrapper import linkedin_search_term
+
+    assert linkedin_search_term("AI automation engineer", "parttime") == "part time AI automation engineer"
+    assert linkedin_search_term("Part-Time data analyst", "parttime") == "Part-Time data analyst"
+    assert linkedin_search_term("ml intern", "internship") == "ml intern"
+    assert linkedin_search_term("data scientist", None) == "data scientist"
+
+
+def test_only_the_linkedin_request_gets_the_words(monkeypatch):
+    import pandas as pd
+    from utils.backend.scrapers import jobspy_wrapper
+
+    terms = []
+    monkeypatch.setattr(jobspy_wrapper, "scrape_jobs",
+                        lambda **kw: terms.append((kw["site_name"][0], kw["search_term"])) or pd.DataFrame())
+    jobspy_wrapper.JobScrapeTask(job_title="AI engineer", sites=["indeed", "linkedin"],
+                                 job_type="parttime").run()
+    assert terms == [("indeed", "AI engineer"), ("linkedin", "part time AI engineer")]

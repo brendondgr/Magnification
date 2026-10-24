@@ -129,6 +129,7 @@ def execute_full_scraping_workflow(
         countries = config.get('countries') or []
         job_type = config.get('job_type') or None
         strict_job_type = bool(config.get('strict_job_type'))
+        accept_contract = bool(config.get('accept_contract'))
 
         if not search_terms:
             logger.warning("No search terms provided. Workflow aborted.")
@@ -148,7 +149,8 @@ def execute_full_scraping_workflow(
             'search_locations': targets,
             'countries': countries,
             'job_type': job_type,
-            'strict_job_type': strict_job_type
+            'strict_job_type': strict_job_type,
+            'accept_contract': accept_contract
         }
         
         logger.info(f"  Search terms: {search_terms}")
@@ -244,7 +246,7 @@ def execute_full_scraping_workflow(
 
             # Step 2.5: Re-apply the job-type / remote filters Indeed drops whenever hours_old is
             # set (see type_filter.py), before dedup so dropped listings cost nothing downstream.
-            raw_jobs, type_dropped = enforce_job_type(raw_jobs, job_type, strict_job_type)
+            raw_jobs, type_dropped = enforce_job_type(raw_jobs, job_type, strict_job_type, accept_contract)
             raw_jobs, remote_dropped = enforce_remote(raw_jobs)
             totals['type_dropped'] += type_dropped
             totals['remote_dropped'] += remote_dropped
@@ -386,7 +388,7 @@ def execute_full_scraping_workflow(
             # Step 4.5: LinkedIn doesn't reliably apply the job-type / remote filters, and its
             # listings only now have descriptions to check them against (see type_filter.py).
             processed_jobs, li_type_dropped, li_remote_dropped = enforce_fetched_linkedin(
-                processed_jobs, job_type, strict_job_type)
+                processed_jobs, job_type, strict_job_type, accept_contract)
             if li_type_dropped or li_remote_dropped:
                 totals['type_dropped'] += li_type_dropped
                 totals['remote_dropped'] += li_remote_dropped

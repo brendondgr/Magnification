@@ -139,9 +139,38 @@ def clean_html_text(html_content: str) -> str:
     return text.strip()
 
 
-def fetch_linkedin_description(job_id: str) -> Optional[str]:
+# LinkedIn's "Employment type" labels → JobSpy's job-type tokens (what jobs.job_type stores).
+_EMPLOYMENT_TYPES = {
+    "full-time": "fulltime", "part-time": "parttime", "contract": "contract",
+    "temporary": "temporary", "internship": "internship", "volunteer": "volunteer",
+    "other": "other",
+}
+
+
+def parse_employment_type(soup: BeautifulSoup) -> Optional[str]:
+    """LinkedIn's own "Employment type" from a job page, as a job-type token ("parttime", ...).
+
+    LinkedIn's logged-out search ignores the job-type filter, so this field on each posting is the
+    only reliable record of whether a listing is part-time, contract, etc.
     """
-    Fetch job description from LinkedIn's guest API.
+    for item in soup.find_all(class_="description__job-criteria-item"):
+        heading = item.find(class_="description__job-criteria-subheader") or item.find("h3")
+        value = item.find(class_="description__job-criteria-text") or item.find("span")
+        if heading and value and "employment type" in heading.get_text(" ", strip=True).lower():
+            label = value.get_text(" ", strip=True).lower()
+            return _EMPLOYMENT_TYPES.get(label, label.replace("-", "").replace(" ", "") or None)
+    return None
+
+
+def fetch_linkedin_description(job_id: str) -> Optional[str]:
+    """Fetch only the job description (see :func:`fetch_linkedin_posting`)."""
+    posting = fetch_linkedin_posting(job_id)
+    return posting["description"] if posting else None
+
+
+def fetch_linkedin_posting(job_id: str) -> Optional[Dict[str, Any]]:
+    """
+    Fetch a job posting from LinkedIn's guest API.
     
     Uses the endpoint: https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job_id}
     
@@ -149,7 +178,7 @@ def fetch_linkedin_description(job_id: str) -> Optional[str]:
         job_id: LinkedIn job ID (10-digit numeric string)
     
     Returns:
-        Job description text, or None if fetch fails
+        ``{"description": str | None, "employment_type": str | None}``, or None if the fetch fails
     """
     if not job_id:
         return None
@@ -180,6 +209,8 @@ def fetch_linkedin_description(job_id: str) -> Optional[str]:
         logger.info(f"[DEBUG] Got response for job {job_id}, status: {response.status_code}, length: {len(response.text)} chars")
         soup = BeautifulSoup(response.text, 'html.parser')
         
+        employment_type = parse_employment_type(soup)
+
         # Look for the job description in the show-more-less-html__markup class
         description_div = soup.find(class_='show-more-less-html__markup')
         
@@ -188,7 +219,7 @@ def fetch_linkedin_description(job_id: str) -> Optional[str]:
             # Debug: print first 30 chars with newlines escaped
             preview = desc_text[:30].replace('\n', '\\n').replace('\r', '\\r') if desc_text else "(empty)"
             logger.info(f"[DEBUG] Job {job_id} description preview: '{preview}...'")
-            return desc_text
+            return {"description": desc_text, "employment_type": employment_type}
         
         # Fallback: try other common description containers
         fallback_selectors = [
@@ -200,10 +231,11 @@ def fetch_linkedin_description(job_id: str) -> Optional[str]:
         for selector in fallback_selectors:
             desc_element = soup.find(class_=selector)
             if desc_element:
-                return clean_html_text(str(desc_element))
+                return {"description": clean_html_text(str(desc_element)),
+                        "employment_type": employment_type}
         
         logger.info(f"[DEBUG] No description element found for job {job_id}. Response snippet: {response.text[:200]}...")
-        return None
+        return {"description": None, "employment_type": employment_type} if employment_type else None
         
     except requests.Timeout:
         logger.warning(f"Timeout fetching description for job {job_id}")
@@ -299,18 +331,23 @@ def fetch_descriptions_for_jobs(
         # Jittered pre-request delay spreads concurrent requests to ease rate limiting.
         if fetch_delay > 0:
             time.sleep(fetch_delay * (0.5 + random.random()))
-        return job_index, job_id, fetch_linkedin_description(job_id)
+        return job_index, job_id, fetch_linkedin_posting(job_id)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(_worker, item) for item in linkedin_jobs_to_fetch]
         for future in as_completed(futures):
             try:
-                job_index, job_id, description = future.result()
+                job_index, job_id, posting = future.result()
             except Exception as e:  # pragma: no cover - defensive
                 logger.error(f"LinkedIn fetch worker error: {e}")
-                description = None
+                posting = None
                 job_index = job_id = None
 
+            description = (posting or {}).get('description')
+            # LinkedIn's own employment type is authoritative for the type filter (its search
+            # ignores the job-type filter), so it fills in the job type the search didn't give.
+            if posting and posting.get('employment_type') and not jobs[job_index].get('job_type'):
+                jobs[job_index]['job_type'] = posting['employment_type']
             if description:
                 jobs[job_index]['description'] = description
                 fetched_count += 1

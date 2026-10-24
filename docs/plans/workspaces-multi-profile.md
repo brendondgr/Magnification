@@ -12,6 +12,11 @@
 >   after their descriptions are fetched (`type_filter.enforce_fetched_linkedin`). The first pass
 >   runs on the raw results, *before* in-batch dedup, so a dropped listing can't shadow a kept
 >   duplicate.
+> - **LinkedIn's filters don't work logged out at all** (live check, 2026-10-24: identical results
+>   with and without `f_JT` / `f_WT`, on both the guest API and the public search page). So for a
+>   part-time search the LinkedIn query itself carries "part time", the posting's own
+>   **Employment type** (read during the description fetch) decides the job type, a country-only
+>   location counts as remote, and `accept_contract` ("Count Contract as OK") is available.
 > - **Search targets live in `scrapers/search_targets.py`** (not `task_generator.py`).
 > - **The preview / test root** is the `MAGNIFICATION_WORKSPACE_ROOT` env var plus the autouse
 >   `tmp_workspace_root` fixture.
