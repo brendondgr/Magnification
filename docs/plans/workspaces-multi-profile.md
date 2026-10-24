@@ -5,10 +5,13 @@
 > - **Document generation doesn't block a switch.** An interactive generation can sit paused at a
 >   checkpoint indefinitely, so it is pinned to its workspace (`spawn_in_workspace(...,
 >   blocks_switch=False)`) but only Find Jobs and Analyze Matches return 409.
-> - **The type filter trusts LinkedIn.** LinkedIn applies `job_type` / `is_remote` server-side and
->   returns listings with no description and often no type, so a LinkedIn listing is only dropped
->   when it explicitly carries a different type, and never on the remote rule. The filter runs on
->   the raw results, *before* in-batch dedup, so a dropped listing can't shadow a kept duplicate.
+> - **LinkedIn gets a second pass.** The first build trusted LinkedIn's server-side filters. The
+>   first live Part-Time run (2026-10-24: 882 found, 98 kept) showed Indeed's kept listings were all
+>   part-time and remote/local after enforcement, but only 31 of 74 LinkedIn listings showed any
+>   part-time signal and 45 were neither local nor remote. LinkedIn listings are now re-checked
+>   after their descriptions are fetched (`type_filter.enforce_fetched_linkedin`). The first pass
+>   runs on the raw results, *before* in-batch dedup, so a dropped listing can't shadow a kept
+>   duplicate.
 > - **Search targets live in `scrapers/search_targets.py`** (not `task_generator.py`).
 > - **The preview / test root** is the `MAGNIFICATION_WORKSPACE_ROOT` env var plus the autouse
 >   `tmp_workspace_root` fixture.

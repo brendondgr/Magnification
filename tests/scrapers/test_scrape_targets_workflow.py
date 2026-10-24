@@ -26,7 +26,21 @@ def test_targets_reach_the_scraper_and_off_type_listings_are_never_stored(monkey
         {"title": "On-site Analyst", "company": "Delta", "location": "Miami, FL", "site": "indeed",
          "job_type": "parttime", "is_remote": False, "description": "python",
          "job_url": "https://e.com/4", "target_remote": True},
+        # LinkedIn: kept on the raw pass (no type yet), then re-checked once descriptions are in.
+        {"title": "AI Engineer", "company": "Epsilon", "location": "Reston, VA", "site": "linkedin",
+         "job_type": None, "is_remote": None, "description": "",
+         "job_url": "https://e.com/5", "target_remote": True},
+        {"title": "AI Automation Engineer", "company": "Zeta", "location": "United States",
+         "site": "linkedin", "job_type": None, "is_remote": None, "description": "",
+         "job_url": "https://e.com/6", "target_remote": True},
     ]
+    fetched = {"AI Engineer": "Full-time, on-site. python",
+               "AI Automation Engineer": "Part-time (15 hours per week), remote. python"}
+
+    def fake_fetch(jobs, *a, only_these_jobs=None, **kw):
+        for j in only_these_jobs or []:
+            j["description"] = fetched[j["title"]]
+        return jobs
 
     class FakeScraper:
         def __init__(self, **kwargs):
@@ -47,7 +61,7 @@ def test_targets_reach_the_scraper_and_off_type_listings_are_never_stored(monkey
     filters = lambda: {"job_titles": [], "description_keywords": [["python"]]}  # noqa: E731
     monkeypatch.setattr(svc, "load_filter_config", filters)
     monkeypatch.setattr(job_filter, "load_filter_config", filters)
-    monkeypatch.setattr(svc, "fetch_descriptions_for_jobs", lambda jobs, **kw: jobs)
+    monkeypatch.setattr(svc, "fetch_descriptions_for_jobs", fake_fetch)
     monkeypatch.setattr(db_ops, "get_active_profile",
                         lambda: {"id": 1, "blocked_companies": [], "title_blocklist": [],
                                  "keyword_groups": []})
@@ -60,6 +74,8 @@ def test_targets_reach_the_scraper_and_off_type_listings_are_never_stored(monkey
     assert result["success"] is True, result["errors"]
     assert [t["label"] for t in seen["targets"]] == ["Tallahassee, FL (25 mi)", "Remote"]
     assert seen["job_type"] == "parttime"
-    assert result["steps"]["type_filter"] == {"job_type_dropped": 1, "remote_dropped": 1}
+    # Raw pass: Senior Data Engineer (type) + On-site Analyst (remote); LinkedIn re-check: AI Engineer.
+    assert result["steps"]["type_filter"] == {"job_type_dropped": 2, "remote_dropped": 1}
     stored = {j["title"]: (j["job_type"], j["is_remote"]) for j in db_ops.get_all_jobs(include_ignored=True)}
-    assert stored == {"Part-Time Data Analyst": ("parttime", False), "Python Tutor": (None, True)}
+    assert stored == {"Part-Time Data Analyst": ("parttime", False), "Python Tutor": (None, True),
+                      "AI Automation Engineer": (None, None)}

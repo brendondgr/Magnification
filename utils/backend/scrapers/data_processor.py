@@ -95,6 +95,8 @@ def clean_job_data(job: Dict[str, Any]) -> Dict[str, Any]:
     # What the board said about the listing (None when it didn't say).
     cleaned['job_type'] = normalize_job_type(job.get('job_type'))
     cleaned['is_remote'] = normalize_is_remote(job.get('is_remote'))
+    # Which kind of search found it (not stored): the LinkedIn re-check needs it after the fetch.
+    cleaned['target_remote'] = bool(job.get('target_remote'))
 
     return cleaned
 
@@ -139,6 +141,7 @@ def transform_to_db_format(job: Dict[str, Any]) -> Dict[str, Any]:
         'site': job.get('site', ''),  # Preserve site for LinkedIn description fetching
         'job_type': job.get('job_type'),
         'is_remote': job.get('is_remote'),
+        'target_remote': job.get('target_remote', False),  # read by the type filter, never stored
         'ignore': 0,  # Default to tracking
     }
 

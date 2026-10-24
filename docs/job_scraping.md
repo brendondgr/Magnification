@@ -39,7 +39,7 @@ workspace's (see `docs/plans/workspaces-multi-profile.md`).
 | `jobspy_wrapper.py` | `JobScrapeTask` — runs `jobspy.scrape_jobs` once per site for one job title/country; `build_compensation_string` (the one place min/max/currency/interval become a display string, NaN-safe); `normalize_job_data`. |
 | `concurrent_scraper.py` | `JobSpyScraper` — builds one `JobScrapeTask` per (title × country × search target), runs them on a `ThreadPoolExecutor`, aggregates `all_jobs` and per-task summaries. |
 | `search_targets.py` | `normalize_search_locations` — the config's `search_locations` (`{location, distance}` / `{remote: true}`) or the legacy single `location`, as targets each run as its own search; `remote_location_for(country)`. |
-| `type_filter.py` | Post-scrape enforcement of `job_type` (when `strict_job_type`) and of remote targets — Indeed drops both filters whenever `hours_old` is set; LinkedIn applies them server-side and is trusted. Also normalizes JobSpy's `job_type` / `is_remote` for storage. |
+| `type_filter.py` | Post-scrape enforcement of `job_type` (when `strict_job_type`) and of remote targets — Indeed drops both filters whenever `hours_old` is set, and LinkedIn doesn't reliably apply them either, so LinkedIn listings are re-checked once their descriptions are fetched (`enforce_fetched_linkedin`). Also normalizes JobSpy's `job_type` / `is_remote` for storage. |
 | `data_processor.py` | `process_scraped_jobs` — in-batch dedup, field cleaning (incl. compensation), validation, transform to DB-row shape; `get_job_statistics`. |
 | `linkedin_scraper.py` | `fetch_descriptions_for_jobs` — fetches LinkedIn's guest-API description HTML for jobs missing one; forced serial (see below). |
 | `job_filter.py` | `load_filter_config`, `apply_title_filter`/`apply_keyword_filter` (flat-OR or nested-AND-of-OR), `filter_and_mark_jobs` (DB-backed, also applies profile block rules), `apply_profile_filters` (retroactive re-apply). |
@@ -66,7 +66,11 @@ when the caller doesn't override them, then loops an inner closure,
    results.
    **Type filter** — `type_filter.enforce_job_type` (only with `strict_job_type`) and
    `enforce_remote` then drop listings the boards returned despite the filters, before dedup, so
-   they cost nothing downstream. Counts land in `steps.type_filter` and the activity feed.
+   they cost nothing downstream (LinkedIn listings, which have no description or type yet, only
+   drop here on an explicit type mismatch). After the LinkedIn description fetch (step 4),
+   `enforce_fetched_linkedin` re-checks LinkedIn listings against their text: the job type must
+   show (board type or cue), and a remote target's listing must say remote. Counts land in
+   `steps.type_filter` and the activity feed.
 3. **`processing`** — `data_processor.process_scraped_jobs`: `deduplicate_jobs` (in-batch, within
    and across sites, keyed on `database.job_keys.job_key(title, company)` — location is
    deliberately excluded so the same opening re-posted in multiple cities collapses to one row).
