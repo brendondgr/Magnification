@@ -67,5 +67,5 @@ def test_both_pages_load_the_formatter():
     application.config["TESTING"] = True
     with application.test_client() as c:
         assert c.get("/static/js/card-format.js").status_code == 200
-        for page in ("/labs/sample",):
+        for page in ("/", "/labs/sample"):
             assert '<script src="/static/js/card-format.js"></script>' in c.get(page).get_data(as_text=True), page

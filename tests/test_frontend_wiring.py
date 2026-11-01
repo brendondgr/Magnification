@@ -219,60 +219,61 @@ def test_index_has_pipeline_history_and_slim_tracker_cards(client):
     assert "{{ job.avatar }}" not in html
 
 
-def test_index_has_industry_and_row_based_job_card(client):
-    """The redesigned job card exposes the industry pill, the renamed Generate action, and the
-    icon action row (info · block · hide · save · link out)."""
+CARD_OPEN = '<article class="jf-in jf-stagger" style="{{ job.cardStyle }}"'
+
+
+def _job_cards(html):
+    """The New Jobs and Saved card templates (the same markup, rendered from two lists)."""
+    cards, pos = [], 0
+    while (start := html.find(CARD_OPEN, pos)) >= 0:
+        pos = html.index("</article>", start)
+        cards.append(html[start:pos])
+    return cards
+
+
+def test_index_has_header_band_job_card(client):
+    """The job card is the Header band design picked in the Job Card Lab: industry pill in the
+    tinted band, and a 3×2 labeled action grid with Applied as its filled button — no Generate."""
     html = client.get("/").get_data(as_text=True)
-    # Industry taxonomy -> color map (source of truth for the per-industry pill color) + the
-    # view-model bindings the card renders.
+    cards = _job_cards(html)
+    assert len(cards) == 2 and cards[0] == cards[1]
+    card = cards[0]
+    # Industry taxonomy -> color map, and the pill bindings the band renders.
     assert "static INDUSTRY_COLORS" in html
-    for token in ("job.industryBadge", "job.industryLabel", "job.hasIndustry", "job.iconBtn"):
-        assert token in html, f"missing industry/card token: {token}"
-    # The industry field is carried through the job view-model from the API.
     assert "industry:j.industry" in html
-    # Row 7: the primary action is now "Generate" (was "Apply"); the old text "Details" button
-    # is gone (replaced by the Info icon button).
-    assert "Generate" in html
-    assert ">Details</button>" not in html
-    # Row 8 icon buttons expose a custom hover tool-descriptor via data-tip (+ aria-label for a11y),
-    # backed by a pure-CSS [data-tip] bubble that is pointer-events:none so the button stays clickable.
-    for label in ("View job details", "Block this company", "Hide this job", "Open original posting"):
-        assert f'data-tip="{label}"' in html, f"missing icon-button tooltip: {label}"
-        assert f'aria-label="{label}"' in html, f"missing icon-button aria-label: {label}"
+    for token in ("job.industryBadge", "job.industryLabel", "job.hasIndustry", "job.bandStyle"):
+        assert token in card, f"missing card token: {token}"
+    # Generate is off the card (the Apply flow stays reachable from the detail panel).
+    assert "Generate" not in card and "job.onApply" not in card
+    for handler in ("onOpen", "onSave", "onIgnore", "onBlock", "onLink", "onMarkApplied"):
+        assert f"{{{{ job.{handler} }}}}" in card, handler
+    assert card.count("<button") == 9  # 6 grid + match "?" + star + "Show more"
+    # The two long labels carry their full text as tip + aria-label for when they shorten.
+    for label in ("Block this company", "Open original posting"):
+        assert f'data-tip="{label}"' in card and f'aria-label="{label}"' in card
     assert "[data-tip]::after" in html and "pointer-events:none" in html
-    # The detail panel gains an Industry line.
+    # The detail panel keeps its Industry line.
     assert "selectedJob.industryBadge" in html
 
 
-def test_index_job_card_row_layout_and_clamps(client):
-    """The card renders the five information rows in order, with the required line clamps.
-
-    Row 1 source | industry · Row 2 title (2 lines) · Row 3 company + found-date | match% + ?
-    · Row 4 location | compensation · Row 5 description (4 lines).
-    """
+def test_index_job_card_sections_and_no_truncation(client):
+    """Band · body · chips · actions, in order, and nothing on the card is cut off: the title is
+    never clamped, chips wrap, and the description clamps at 2 lines only until "Show more"."""
     html = client.get("/").get_data(as_text=True)
-
-    for marker in ("Row 1 — source (left) · industry (right)",
-                   "Row 2 — title (never more than two lines)",
-                   "Row 3 — company + extraction date (left) · match % + breakdown (right)",
-                   "Row 4 — location (left) · compensation (right)",
-                   "Row 5 — description (never more than four lines)"):
-        # Both the New Jobs grid and the Saved grid render the same card.
-        assert html.count(marker) == 2, f"row marker not on both cards: {marker}"
-
-    # Rows appear in the documented order on each card.
-    order = [html.index(f"Row {n} —") for n in range(1, 6)]
+    card = _job_cards(html)[0]
+    markers = ["Band — source", "Body — title (never clamped)", "Chips — short location",
+               "Actions — 3×2 labeled grid"]
+    order = [card.index(m) for m in markers]
     assert order == sorted(order)
-
-    # Title clamps to 2 lines, description to 4.
-    assert html.count("-webkit-line-clamp:2") >= 2
-    assert html.count("-webkit-line-clamp:4") >= 2
-    assert "-webkit-line-clamp:3" not in html
-
-    # The industry pill is right-justified in row 1; the extraction date follows the company.
-    assert "{{ job.industryBadge }};margin-left:auto" in html
-    assert "job.foundOn" in html
-    assert "foundOn:(this.fmtDate(j.createdAt)" in html
+    assert "line-clamp" not in card and "text-overflow:ellipsis" not in card
+    assert "-webkit-line-clamp:2" in html and "descOpen" in html
+    assert "{{ job.onToggleDesc }}" in card and "{{ job.descToggleLabel }}" in card
+    # Short location and pay, with the listed strings in the tips.
+    for token in ("job.locShort", "job.locTip", "job.payShort", "job.payTip", "job.payExtra"):
+        assert token in card, token
+    assert "window.MagCardFormat" in html
+    # The found date reads relative ("3d ago"), with the full date on hover.
+    assert "{{ job.ago }}" in card and 'title="{{ job.dateStr }}"' in card
 
 
 def test_index_shows_not_specified_for_missing_pay(client):
@@ -281,8 +282,9 @@ def test_index_shows_not_specified_for_missing_pay(client):
     assert "static NO_PAY = 'Not Specified'" in html
     assert "payLabel(raw)" in html
     assert "compensation:this.payLabel(j.compensation)" in html
-    # Both the card and the detail panel neutralize the color when there is no pay.
-    assert "job.compensationColor" in html and "selectedJob.compensationColor" in html
+    # Both the card chip and the detail panel neutralize the color when there is no pay.
+    assert "payChip:chip+(j.compensation===Component.NO_PAY?'':" in html
+    assert "selectedJob.compensationColor" in html
 
 
 def test_index_has_llm_industry_toggle(client):

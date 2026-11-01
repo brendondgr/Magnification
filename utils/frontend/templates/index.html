@@ -7,6 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/static/img/magnify.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png">
 <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+<script src="/static/js/card-format.js"></script>
 <script src="/static/js/dc-runtime.js"></script>
 </head>
 <body>
@@ -116,12 +117,15 @@
      decorate(), so it reshapes for the column it lands in — the grid track, the
      narrow Saved lane, whatever — instead of guessing from the viewport.
      ============================================================================ */
-  @container (max-width: 320px){
-    [data-cardactions]{flex-direction:column}
-    [data-cardactions] > *{width:100%;min-width:0 !important}
+  /* The 3×2 action grid: below 400px a cell can't hold "Block company" / "Open posting", so
+     those swap to their short label (the full one stays in the tip and the aria-label). */
+  [data-cardgrid] [data-ls]{display:none}
+  @container (max-width: 400px){
+    [data-cardgrid] [data-lf]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    [data-cardgrid] [data-ls]{display:inline}
   }
-  @container (max-width: 260px){
-    [data-cardicons]{flex-wrap:wrap}
+  @container (max-width: 250px){
+    [data-cardgrid]{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
   }
 
   /* Reading text keeps a 14px floor on phones (§1.6). The mono badges and chips
@@ -220,6 +224,15 @@
       opacity:1;transform:translateX(-50%) translateY(0);
     }
   }
+  /* A tip with nothing to add (e.g. a location already short) renders no bubble. Controls near a
+     card edge anchor their bubble to that edge instead of centering it past the card. */
+  [data-tip=""]::after,[data-tip=""]::before{display:none}
+  /* Chip tips carry the listed location / pay, which can run long: wrap them inside a cap. */
+  [data-tip]:not(button)::after{white-space:normal;width:max-content;max-width:min(280px,80vw);line-height:1.35}
+  [data-tip-align="start"]::after{left:0;transform:translateY(4px)}
+  [data-tip-align="end"]::after{left:auto;right:0;transform:translateY(4px)}
+  [data-tip-align]:focus-visible::after{transform:translateY(0)}
+  @media (hover:hover) and (pointer:fine){ [data-tip-align]:hover::after{transform:translateY(0)} }
 </style>
 </helmet>
 
@@ -447,75 +460,73 @@
 
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:16px">
             <sc-for list="{{ gridJobs }}" as="job" hint-placeholder-count="6">
-              <article class="jf-in jf-stagger" style="{{ job.cardStyle }}" style-hover="transform:translateY(calc(-1 * var(--lift-sm)));box-shadow:var(--shadow)">
-                <!-- Row 1 — source (left) · industry (right) -->
-                <div style="display:flex;align-items:center;gap:8px">
+              <article class="jf-in jf-stagger" style="{{ job.cardStyle }}" style-hover="box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent),var(--shadow)">
+                <!-- Band — source · industry (left) · match % + breakdown · favorite star (right), tinted by the industry color -->
+                <div style="{{ job.bandStyle }}">
                   <span style="{{ job.siteBadge }}">{{ job.site }}</span>
                   <sc-if value="{{ job.hasIndustry }}" hint-placeholder-val="">
-                    <span style="{{ job.industryBadge }};margin-left:auto"><span style="{{ job.industryDot }}"></span>{{ job.industryLabel }}</span>
+                    <span style="{{ job.industryBadge }}"><span style="{{ job.industryDot }}"></span>{{ job.industryLabel }}</span>
                   </sc-if>
-                </div>
-
-                <!-- Row 2 — title (never more than two lines) -->
-                <h3 data-cardtitle="" data-wrap="" style="margin:11px 0 0;font:600 16px/1.25 var(--font-body);color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ job.title }}</h3>
-
-                <!-- Row 3 — company + extraction date (left) · match % + breakdown (right) -->
-                <div style="display:flex;align-items:center;gap:10px;margin-top:7px">
-                  <div style="flex:1;min-width:0;display:flex;align-items:baseline;gap:5px;font:400 13px/1.3 var(--font-body);color:var(--muted)">
-                    <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ job.company }}</span>
-                    <span style="flex:0 0 auto;font:400 11px/1.3 var(--font-mono)">{{ job.foundOn }}</span>
-                  </div>
+                  <span style="flex:1"></span>
                   <sc-if value="{{ job.hasMatch }}" hint-placeholder-val="">
-                    <div style="display:flex;align-items:center;gap:6px;flex:0 0 auto">
+                    <span style="display:inline-flex;align-items:center;gap:6px">
                       <span style="{{ job.matchBadge }}">{{ job.matchLabel }}</span>
-                      <button onclick="{{ job.onMatchInfo }}" title="Match breakdown" style="{{ job.matchInfoBtn }}" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--accent-text)" style-active="transform:scale(.9)">?</button>
-                    </div>
+                      <button onclick="{{ job.onMatchInfo }}" title="Match breakdown" aria-label="Match breakdown" style="{{ job.matchInfoBtn }}" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--accent-text)" style-active="transform:scale(.9)">?</button>
+                    </span>
+                  </sc-if>
+                  <button onclick="{{ job.onFavorite }}" data-tip="{{ job.favTitle }}" data-tip-align="end" aria-label="{{ job.favTitle }}" aria-pressed="{{ job.favPressed }}" style="{{ job.starBtn }}" style-hover="background:var(--surface2);color:var(--accent-text)" style-active="transform:scale(.9)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="{{ job.favIcon }}"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                  </button>
+                </div>
+
+                <!-- Body — title (never clamped) · company + found · chips · description (2 lines, expands in place) -->
+                <div style="flex:1;display:flex;flex-direction:column;gap:10px;padding:16px 18px 18px">
+                  <h3 data-cardtitle="" data-wrap="" style="margin:0;font:600 16px/1.3 var(--font-body);color:var(--text)">{{ job.title }}</h3>
+                  <div data-wrap="" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font:500 13px/1.35 var(--font-body);color:var(--muted)">
+                    <span>{{ job.company }}</span>
+                    <span title="{{ job.dateStr }}" style="font:400 11px/1.35 var(--font-mono)">{{ job.ago }}</span>
+                  </div>
+                  <!-- Chips — short location, board signals, compact pay; the listed strings ride in the tips -->
+                  <div style="display:flex;flex-wrap:wrap;gap:6px">
+                    <sc-if value="{{ job.hasLocation }}" hint-placeholder-val="">
+                      <span data-tip="{{ job.locTip }}" data-tip-align="start" data-wrap="" style="{{ job.chip }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto;margin-top:2px"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>{{ job.locShort }}</span>
+                    </sc-if>
+                    <sc-if value="{{ job.tagRemote }}" hint-placeholder-val="">
+                      <span style="{{ job.tagChip }}">Remote</span>
+                    </sc-if>
+                    <sc-if value="{{ job.tagPartTime }}" hint-placeholder-val="">
+                      <span style="{{ job.tagChip }}">Part-time</span>
+                    </sc-if>
+                    <span data-tip="{{ job.payTip }}" data-wrap="" style="{{ job.payChip }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto;margin-top:2px"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>{{ job.payShort }}<sc-if value="{{ job.payExtra }}" hint-placeholder-val=""><span aria-label="plus bonus or equity" style="margin-left:3px;font-weight:700;opacity:.8">+</span></sc-if></span>
+                  </div>
+                  <sc-if value="{{ job.hasDesc }}" hint-placeholder-val="">
+                    <p data-carddesc="" data-wrap="" style="{{ job.descStyle }}">{{ job.shortDesc }}</p>
+                    <sc-if value="{{ job.descLong }}" hint-placeholder-val="">
+                      <button onclick="{{ job.onToggleDesc }}" aria-expanded="{{ job.descOpenStr }}" style="align-self:flex-start;margin-top:-6px;padding:2px 0;border:none;background:none;color:var(--accent-text);font:600 12px/1.4 var(--font-body);cursor:pointer">{{ job.descToggleLabel }}</button>
+                    </sc-if>
                   </sc-if>
                 </div>
 
-                <!-- Row 4 — location (left) · compensation (right) -->
-                <div style="display:flex;align-items:center;gap:8px;margin:13px 0">
-                  <span style="flex:1;min-width:0;display:flex;align-items:center;gap:5px;font:500 12px/1 var(--font-mono);color:var(--muted);padding:6px 9px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:7px">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                    <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ job.location }}</span>
-                    <sc-if value="{{ job.hasWorkTags }}" hint-placeholder-val="">
-                      <span style="flex:0 0 auto;color:var(--accent-text);font-weight:600">· {{ job.workTags }}</span>
-                    </sc-if>
-                  </span>
-                  <span style="flex:0 0 auto;font:600 12px/1 var(--font-mono);color:{{ job.compensationColor }};padding:6px 9px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:7px;white-space:nowrap">{{ job.compensation }}</span>
-                </div>
-
-                <!-- Row 5 — description (never more than four lines) -->
-                <p data-carddesc="" data-wrap="" style="margin:0 0 16px;font:400 13px/1.6 var(--font-body);color:var(--muted);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">{{ job.shortDesc }}</p>
-
-                <!-- Row 6 — primary actions -->
-                <div data-cardactions="" style="display:flex;gap:8px;margin-top:auto">
-                  <button onclick="{{ job.onApply }}" style="flex:1;min-width:104px;display:flex;align-items:center;justify-content:center;gap:6px;height:38px;background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;transition:transform var(--dur-fast) var(--ease-soft),filter var(--dur-fast) var(--ease-soft)" style-hover="transform:translateY(-1px);filter:brightness(1.06)" style-active="transform:translateY(0);filter:brightness(.97)">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-                    Generate
+                <!-- Actions — 3×2 labeled grid: Details · Save · Hide / Block company · Open posting · Applied.
+                     Narrow cards swap the two long labels for short ones (full label stays in the tip + aria-label). -->
+                <div data-cardgrid="" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:14px 18px 18px;border-top:var(--bw) solid var(--border)">
+                  <button onclick="{{ job.onOpen }}" style="{{ job.gridBtn }}" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--text)" style-active="transform:scale(.96)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg><span>Details</span>
                   </button>
-                  <button onclick="{{ job.onMarkApplied }}" title="Mark as applied (no docs)" style="flex:1;min-width:104px;display:flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 12px;background:transparent;color:var(--text);border:var(--bw) solid var(--border2);border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft)" style-hover="background:var(--surface2);border-color:var(--border)">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                    Applied
+                  <button onclick="{{ job.onSave }}" aria-pressed="{{ job.savedStr }}" style="{{ job.gridSaveBtn }}" style-hover="background:color-mix(in srgb,var(--accent2) 14%,transparent);border-color:var(--accent2);color:var(--accent2)" style-active="transform:scale(.96)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg><span>{{ job.saveLabel }}</span>
                   </button>
-                </div>
-
-                <!-- Row 7 — icon actions: info · block · hide · save · link out (spread evenly to fill the width) -->
-                <div data-cardicons="" style="display:flex;gap:6px;margin-top:10px">
-                  <button onclick="{{ job.onOpen }}" data-tip="View job details" aria-label="View job details" style="{{ job.iconBtn }};flex:1;min-width:0;width:auto" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--accent-text)" style-active="transform:scale(.9)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                  <button onclick="{{ job.onIgnore }}" aria-pressed="{{ job.ignoredStr }}" style="{{ job.gridHideBtn }}" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--text)" style-active="transform:scale(.96)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><path d="M17.94 17.94A10 10 0 0 1 12 20C5 20 1 12 1 12a18 18 0 0 1 5.06-5.94M9.9 4.24A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19M1 1l22 22"></path></svg><span>{{ job.hideLabel }}</span>
                   </button>
-                  <button onclick="{{ job.onBlock }}" data-tip="Block this company" aria-label="Block this company" style="{{ job.blockBtn }};flex:1;min-width:0;width:auto" style-hover="background:color-mix(in srgb,var(--danger) 12%,transparent);border-color:var(--danger);color:var(--danger)" style-active="transform:scale(.9)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+                  <button onclick="{{ job.onBlock }}" data-tip="Block this company" data-tip-align="start" aria-label="Block this company" style="{{ job.gridBtn }}" style-hover="background:color-mix(in srgb,var(--danger) 10%,transparent);border-color:var(--danger);color:var(--danger)" style-active="transform:scale(.96)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg><span data-lf="">Block company</span><span data-ls="" aria-hidden="true">Block</span>
                   </button>
-                  <button onclick="{{ job.onIgnore }}" data-tip="Hide this job" aria-label="Hide this job" style="{{ job.ignoreBtn }};flex:1;min-width:0;width:auto" style-hover="background:var(--surface2);border-color:var(--border)" style-active="transform:scale(.9)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10 10 0 0 1 12 20C5 20 1 12 1 12a18 18 0 0 1 5.06-5.94M9.9 4.24A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19M1 1l22 22"></path></svg>
+                  <button onclick="{{ job.onLink }}" data-tip="Open original posting" aria-label="Open original posting" style="{{ job.gridBtn }}" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--text)" style-active="transform:scale(.96)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg><span data-lf="">Open posting</span><span data-ls="" aria-hidden="true">Posting</span>
                   </button>
-                  <button onclick="{{ job.onSave }}" data-tip="{{ job.saveTitle }}" aria-label="{{ job.saveTitle }}" style="{{ job.saveBtn }};flex:1;min-width:0;width:auto" style-hover="background:color-mix(in srgb,var(--accent2) 14%,transparent);border-color:var(--accent2);color:var(--accent2)" style-active="transform:scale(.9)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
-                  </button>
-                  <button onclick="{{ job.onLink }}" data-tip="Open original posting" aria-label="Open original posting" style="{{ job.iconBtn }};flex:1;min-width:0;width:auto" style-hover="background:var(--surface2);border-color:var(--border)" style-active="transform:scale(.9)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                  <button onclick="{{ job.onMarkApplied }}" aria-label="Mark as applied" style="{{ job.gridGoBtn }}" style-hover="filter:brightness(1.06)" style-active="transform:scale(.96);filter:brightness(.97)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" style="flex:0 0 auto"><polyline points="20 6 9 17 4 12"></polyline></svg><span>Applied</span>
                   </button>
                 </div>
               </article>
@@ -582,75 +593,73 @@
 
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:16px">
             <sc-for list="{{ savedJobs }}" as="job" hint-placeholder-count="6">
-              <article class="jf-in jf-stagger" style="{{ job.cardStyle }}" style-hover="transform:translateY(calc(-1 * var(--lift-sm)));box-shadow:var(--shadow)">
-                <!-- Row 1 — source (left) · industry (right) -->
-                <div style="display:flex;align-items:center;gap:8px">
+              <article class="jf-in jf-stagger" style="{{ job.cardStyle }}" style-hover="box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent),var(--shadow)">
+                <!-- Band — source · industry (left) · match % + breakdown · favorite star (right), tinted by the industry color -->
+                <div style="{{ job.bandStyle }}">
                   <span style="{{ job.siteBadge }}">{{ job.site }}</span>
                   <sc-if value="{{ job.hasIndustry }}" hint-placeholder-val="">
-                    <span style="{{ job.industryBadge }};margin-left:auto"><span style="{{ job.industryDot }}"></span>{{ job.industryLabel }}</span>
+                    <span style="{{ job.industryBadge }}"><span style="{{ job.industryDot }}"></span>{{ job.industryLabel }}</span>
                   </sc-if>
-                </div>
-
-                <!-- Row 2 — title (never more than two lines) -->
-                <h3 data-cardtitle="" data-wrap="" style="margin:11px 0 0;font:600 16px/1.25 var(--font-body);color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ job.title }}</h3>
-
-                <!-- Row 3 — company + extraction date (left) · match % + breakdown (right) -->
-                <div style="display:flex;align-items:center;gap:10px;margin-top:7px">
-                  <div style="flex:1;min-width:0;display:flex;align-items:baseline;gap:5px;font:400 13px/1.3 var(--font-body);color:var(--muted)">
-                    <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ job.company }}</span>
-                    <span style="flex:0 0 auto;font:400 11px/1.3 var(--font-mono)">{{ job.foundOn }}</span>
-                  </div>
+                  <span style="flex:1"></span>
                   <sc-if value="{{ job.hasMatch }}" hint-placeholder-val="">
-                    <div style="display:flex;align-items:center;gap:6px;flex:0 0 auto">
+                    <span style="display:inline-flex;align-items:center;gap:6px">
                       <span style="{{ job.matchBadge }}">{{ job.matchLabel }}</span>
-                      <button onclick="{{ job.onMatchInfo }}" title="Match breakdown" style="{{ job.matchInfoBtn }}" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--accent-text)" style-active="transform:scale(.9)">?</button>
-                    </div>
+                      <button onclick="{{ job.onMatchInfo }}" title="Match breakdown" aria-label="Match breakdown" style="{{ job.matchInfoBtn }}" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--accent-text)" style-active="transform:scale(.9)">?</button>
+                    </span>
+                  </sc-if>
+                  <button onclick="{{ job.onFavorite }}" data-tip="{{ job.favTitle }}" data-tip-align="end" aria-label="{{ job.favTitle }}" aria-pressed="{{ job.favPressed }}" style="{{ job.starBtn }}" style-hover="background:var(--surface2);color:var(--accent-text)" style-active="transform:scale(.9)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="{{ job.favIcon }}"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                  </button>
+                </div>
+
+                <!-- Body — title (never clamped) · company + found · chips · description (2 lines, expands in place) -->
+                <div style="flex:1;display:flex;flex-direction:column;gap:10px;padding:16px 18px 18px">
+                  <h3 data-cardtitle="" data-wrap="" style="margin:0;font:600 16px/1.3 var(--font-body);color:var(--text)">{{ job.title }}</h3>
+                  <div data-wrap="" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font:500 13px/1.35 var(--font-body);color:var(--muted)">
+                    <span>{{ job.company }}</span>
+                    <span title="{{ job.dateStr }}" style="font:400 11px/1.35 var(--font-mono)">{{ job.ago }}</span>
+                  </div>
+                  <!-- Chips — short location, board signals, compact pay; the listed strings ride in the tips -->
+                  <div style="display:flex;flex-wrap:wrap;gap:6px">
+                    <sc-if value="{{ job.hasLocation }}" hint-placeholder-val="">
+                      <span data-tip="{{ job.locTip }}" data-tip-align="start" data-wrap="" style="{{ job.chip }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto;margin-top:2px"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>{{ job.locShort }}</span>
+                    </sc-if>
+                    <sc-if value="{{ job.tagRemote }}" hint-placeholder-val="">
+                      <span style="{{ job.tagChip }}">Remote</span>
+                    </sc-if>
+                    <sc-if value="{{ job.tagPartTime }}" hint-placeholder-val="">
+                      <span style="{{ job.tagChip }}">Part-time</span>
+                    </sc-if>
+                    <span data-tip="{{ job.payTip }}" data-wrap="" style="{{ job.payChip }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto;margin-top:2px"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>{{ job.payShort }}<sc-if value="{{ job.payExtra }}" hint-placeholder-val=""><span aria-label="plus bonus or equity" style="margin-left:3px;font-weight:700;opacity:.8">+</span></sc-if></span>
+                  </div>
+                  <sc-if value="{{ job.hasDesc }}" hint-placeholder-val="">
+                    <p data-carddesc="" data-wrap="" style="{{ job.descStyle }}">{{ job.shortDesc }}</p>
+                    <sc-if value="{{ job.descLong }}" hint-placeholder-val="">
+                      <button onclick="{{ job.onToggleDesc }}" aria-expanded="{{ job.descOpenStr }}" style="align-self:flex-start;margin-top:-6px;padding:2px 0;border:none;background:none;color:var(--accent-text);font:600 12px/1.4 var(--font-body);cursor:pointer">{{ job.descToggleLabel }}</button>
+                    </sc-if>
                   </sc-if>
                 </div>
 
-                <!-- Row 4 — location (left) · compensation (right) -->
-                <div style="display:flex;align-items:center;gap:8px;margin:13px 0">
-                  <span style="flex:1;min-width:0;display:flex;align-items:center;gap:5px;font:500 12px/1 var(--font-mono);color:var(--muted);padding:6px 9px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:7px">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                    <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ job.location }}</span>
-                    <sc-if value="{{ job.hasWorkTags }}" hint-placeholder-val="">
-                      <span style="flex:0 0 auto;color:var(--accent-text);font-weight:600">· {{ job.workTags }}</span>
-                    </sc-if>
-                  </span>
-                  <span style="flex:0 0 auto;font:600 12px/1 var(--font-mono);color:{{ job.compensationColor }};padding:6px 9px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:7px;white-space:nowrap">{{ job.compensation }}</span>
-                </div>
-
-                <!-- Row 5 — description (never more than four lines) -->
-                <p data-carddesc="" data-wrap="" style="margin:0 0 16px;font:400 13px/1.6 var(--font-body);color:var(--muted);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">{{ job.shortDesc }}</p>
-
-                <!-- Row 6 — primary actions -->
-                <div data-cardactions="" style="display:flex;gap:8px;margin-top:auto">
-                  <button onclick="{{ job.onApply }}" style="flex:1;min-width:104px;display:flex;align-items:center;justify-content:center;gap:6px;height:38px;background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;transition:transform var(--dur-fast) var(--ease-soft),filter var(--dur-fast) var(--ease-soft)" style-hover="transform:translateY(-1px);filter:brightness(1.06)" style-active="transform:translateY(0);filter:brightness(.97)">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-                    Generate
+                <!-- Actions — 3×2 labeled grid: Details · Save · Hide / Block company · Open posting · Applied.
+                     Narrow cards swap the two long labels for short ones (full label stays in the tip + aria-label). -->
+                <div data-cardgrid="" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:14px 18px 18px;border-top:var(--bw) solid var(--border)">
+                  <button onclick="{{ job.onOpen }}" style="{{ job.gridBtn }}" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--text)" style-active="transform:scale(.96)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg><span>Details</span>
                   </button>
-                  <button onclick="{{ job.onMarkApplied }}" title="Mark as applied (no docs)" style="flex:1;min-width:104px;display:flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 12px;background:transparent;color:var(--text);border:var(--bw) solid var(--border2);border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft)" style-hover="background:var(--surface2);border-color:var(--border)">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                    Applied
+                  <button onclick="{{ job.onSave }}" aria-pressed="{{ job.savedStr }}" style="{{ job.gridSaveBtn }}" style-hover="background:color-mix(in srgb,var(--accent2) 14%,transparent);border-color:var(--accent2);color:var(--accent2)" style-active="transform:scale(.96)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg><span>{{ job.saveLabel }}</span>
                   </button>
-                </div>
-
-                <!-- Row 7 — icon actions: info · block · hide · save · link out (spread evenly to fill the width) -->
-                <div data-cardicons="" style="display:flex;gap:6px;margin-top:10px">
-                  <button onclick="{{ job.onOpen }}" data-tip="View job details" aria-label="View job details" style="{{ job.iconBtn }};flex:1;min-width:0;width:auto" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--accent-text)" style-active="transform:scale(.9)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                  <button onclick="{{ job.onIgnore }}" aria-pressed="{{ job.ignoredStr }}" style="{{ job.gridHideBtn }}" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--text)" style-active="transform:scale(.96)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><path d="M17.94 17.94A10 10 0 0 1 12 20C5 20 1 12 1 12a18 18 0 0 1 5.06-5.94M9.9 4.24A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19M1 1l22 22"></path></svg><span>{{ job.hideLabel }}</span>
                   </button>
-                  <button onclick="{{ job.onBlock }}" data-tip="Block this company" aria-label="Block this company" style="{{ job.blockBtn }};flex:1;min-width:0;width:auto" style-hover="background:color-mix(in srgb,var(--danger) 12%,transparent);border-color:var(--danger);color:var(--danger)" style-active="transform:scale(.9)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+                  <button onclick="{{ job.onBlock }}" data-tip="Block this company" data-tip-align="start" aria-label="Block this company" style="{{ job.gridBtn }}" style-hover="background:color-mix(in srgb,var(--danger) 10%,transparent);border-color:var(--danger);color:var(--danger)" style-active="transform:scale(.96)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg><span data-lf="">Block company</span><span data-ls="" aria-hidden="true">Block</span>
                   </button>
-                  <button onclick="{{ job.onIgnore }}" data-tip="Hide this job" aria-label="Hide this job" style="{{ job.ignoreBtn }};flex:1;min-width:0;width:auto" style-hover="background:var(--surface2);border-color:var(--border)" style-active="transform:scale(.9)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10 10 0 0 1 12 20C5 20 1 12 1 12a18 18 0 0 1 5.06-5.94M9.9 4.24A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19M1 1l22 22"></path></svg>
+                  <button onclick="{{ job.onLink }}" data-tip="Open original posting" aria-label="Open original posting" style="{{ job.gridBtn }}" style-hover="background:var(--surface2);border-color:var(--accent);color:var(--text)" style-active="transform:scale(.96)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg><span data-lf="">Open posting</span><span data-ls="" aria-hidden="true">Posting</span>
                   </button>
-                  <button onclick="{{ job.onSave }}" data-tip="{{ job.saveTitle }}" aria-label="{{ job.saveTitle }}" style="{{ job.saveBtn }};flex:1;min-width:0;width:auto" style-hover="background:color-mix(in srgb,var(--accent2) 14%,transparent);border-color:var(--accent2);color:var(--accent2)" style-active="transform:scale(.9)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
-                  </button>
-                  <button onclick="{{ job.onLink }}" data-tip="Open original posting" aria-label="Open original posting" style="{{ job.iconBtn }};flex:1;min-width:0;width:auto" style-hover="background:var(--surface2);border-color:var(--border)" style-active="transform:scale(.9)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                  <button onclick="{{ job.onMarkApplied }}" aria-label="Mark as applied" style="{{ job.gridGoBtn }}" style-hover="filter:brightness(1.06)" style-active="transform:scale(.96);filter:brightness(.97)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" style="flex:0 0 auto"><polyline points="20 6 9 17 4 12"></polyline></svg><span>Applied</span>
                   </button>
                 </div>
               </article>
@@ -2068,7 +2077,7 @@ class Component extends DCLogic {
     if(!Component.THEMES[savedTheme]) savedTheme=null;
     this.state = {
       theme:savedTheme||'arctic', tab, sidebarOpen:false, searchNew:'', searchSaved:'', searchTracker:'', showIgnored:false, page:0,
-      selectedId:null, findOpen:false, findView:'config', toast:'', dragOverCol:null, clearMenuOpen:false,
+      selectedId:null, descOpen:{}, findOpen:false, findView:'config', toast:'', dragOverCol:null, clearMenuOpen:false,
       sortByMatch:false, savedSortByMatch:false, analyzing:false, filterBusy:false, matchInfoId:null,
       // ---- Filter popup (bulk hide) ----
       // Four ad-hoc criteria OR'd together; fltPreview holds the server's dry-run of the
@@ -2419,7 +2428,8 @@ class Component extends DCLogic {
       matchColor:this.matchColorFor(match)
     };
   }
-  plain(t){ return (t||'').replace(/[#*]/g,'').replace(/^- /gm,'').replace(/\n+/g,'  ').replace(/\s+/g,' ').trim(); }
+  // Markdown to one plain line; board text arrives with escapes like "self\-improving".
+  plain(t){ return (t||'').replace(/\\([^\w\s])/g,'$1').replace(/[#*]/g,'').replace(/^- /gm,'').replace(/\n+/g,'  ').replace(/\s+/g,' ').trim(); }
   // Keyword search across every field visible on a card: title, company, location, compensation,
   // site, description, and the analyzed skill lists. Multi-word queries match only when EVERY
   // whitespace-separated token appears somewhere in that text (case-insensitive substring).
@@ -3449,14 +3459,44 @@ class Component extends DCLogic {
     const ic=(this.state.theme==='arctic')?('color-mix(in srgb,'+ic0+' 58%,#132433)'):ic0;
     // Neutral icon-action button (info / hide / link out) — matches the existing 34px controls.
     const fav=this.isFavoriteCompany(j.company);
-    // Card edge: ignored (danger) outranks favorite (accent), which outranks the plain border.
-    const edge=j.ignore?'var(--danger)':(fav?'var(--accent)':'var(--border)');
+    // Card edge: ignored (danger) outranks favorite (accent); otherwise the flat card has none.
+    const edge=j.ignore?'var(--danger)':(fav?'var(--accent)':'transparent');
     const iconBtn='display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 auto;border-radius:var(--r-sm);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft);border:var(--bw) solid var(--border2);background:transparent;color:var(--muted)';
     // What the board said about the listing, shown after the location: only the two
     // signals a search can ask for (remote, part-time), never the full-time default.
-    const workTags=[(j.isRemote&&!/remote/i.test(j.location||''))?'Remote':'', /(^|, )parttime(,|$)/.test(j.jobType||'')?'Part-time':''].filter(Boolean).join(' · ');
+    const tagRemote=!!(j.isRemote&&!/remote/i.test(j.location||'')), tagPartTime=/(^|, )parttime(,|$)/.test(j.jobType||'');
+    const workTags=[tagRemote?'Remote':'', tagPartTime?'Part-time':''].filter(Boolean).join(' · ');
+    // Card chips show one short form of location and pay (static/js/card-format.js); the string
+    // the board listed rides in the chip's tip, and the detail panel shows it unchanged.
+    const F=window.MagCardFormat;
+    const locShort=F?F.fmtLocation(j.location,'short'):j.location;
+    const pay=F?F.fmtPay(j.compensation,'compact'):{text:j.compensation,extra:false};
+    const chip='display:inline-flex;align-items:flex-start;gap:5px;max-width:100%;font:500 12px/1.35 var(--font-mono);color:var(--muted);padding:5px 8px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:7px';
+    const shortDesc=this.plain(j.description), descOpen=!!(this.state.descOpen||{})[j.id];
+    const gridBase='display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:36px;padding:0 8px;border-radius:var(--r-sm);font:600 12px/1 var(--font-body);white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft),filter var(--dur-fast) var(--ease-soft);';
     return Object.assign({},j,{
-      hasWorkTags:!!workTags, workTags,
+      hasWorkTags:!!workTags, workTags, tagRemote, tagPartTime,
+      hasLocation:!!locShort, locShort, locTip:(locShort!==j.location?j.location:''),
+      payShort:pay.text, payExtra:pay.extra, payTip:(pay.text!==j.compensation?j.compensation:''),
+      chip, tagChip:chip+';color:var(--accent-text);font-weight:600',
+      // Real pay reads green; "Not Specified" stays muted so an absent salary never looks like a value.
+      payChip:chip+(j.compensation===Component.NO_PAY?'':';color:var(--c-offer-text);font-weight:600'),
+      // Header band, tinted by the industry color (plain border tint when there is none).
+      bandStyle:'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 18px;background:color-mix(in srgb,'+(industry?ic0:'var(--border)')+' 11%,var(--card));border-bottom:var(--bw) solid var(--border);border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0',
+      starBtn:'display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 auto;padding:0;border:none;border-radius:99px;background:transparent;cursor:pointer;color:'+(fav?'var(--accent)':'var(--muted)')+';transition:background-color var(--dur-fast) var(--ease-soft),color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)',
+      // Description: two lines, expanded in place. Past ~120 characters it reliably overflows.
+      hasDesc:!!shortDesc, descLong:shortDesc.length>120, descOpenStr:String(descOpen),
+      descToggleLabel:descOpen?'Show less':'Show more',
+      descStyle:'margin:0;font:400 13px/1.6 var(--font-body);color:var(--muted)'+(descOpen?'':';display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden'),
+      onToggleDesc:(e)=>{ stop(e); this.setState(st=>({descOpen:Object.assign({},st.descOpen,{[j.id]:!(st.descOpen||{})[j.id]})})); },
+      // 3×2 action grid. Saved keeps --accent2 and hidden keeps --danger (docs/design-system.md);
+      // Applied is the one filled button now that Generate is off the card.
+      gridBtn:gridBase+'border:var(--bw) solid var(--border2);background:transparent;color:var(--muted)',
+      gridSaveBtn:gridBase+'border:var(--bw) solid '+(j.saved?'var(--accent2)':'var(--border2)')+';background:'+(j.saved?'color-mix(in srgb,var(--accent2) 14%,transparent)':'transparent')+';color:'+(j.saved?'var(--accent2)':'var(--muted)'),
+      gridHideBtn:gridBase+'border:var(--bw) solid '+(j.ignore?'var(--danger)':'var(--border2)')+';background:'+(j.ignore?'color-mix(in srgb,var(--danger) 12%,transparent)':'transparent')+';color:'+(j.ignore?'var(--danger)':'var(--muted)'),
+      gridGoBtn:gridBase+'border:var(--bw) solid var(--accent);background:var(--accent);color:var(--accent-ink)',
+      saveLabel:j.saved?'Saved':'Save', hideLabel:j.ignore?'Unhide':'Hide',
+      savedStr:String(!!j.saved), ignoredStr:String(!!j.ignore),
       hasMatch:j.match!=null,
       hasIndustry:!!industry,
       industryLabel:industry,
@@ -3473,7 +3513,7 @@ class Component extends DCLogic {
       foundOn:(this.fmtDate(j.createdAt)?'('+this.fmtDate(j.createdAt)+')':''),
       // Real pay reads as a positive signal; "Not Specified" stays neutral.
       compensationColor:(j.compensation===Component.NO_PAY?'var(--muted)':'var(--c-offer-text)'),
-      shortDesc:this.plain(j.description),
+      shortDesc,
       siteBadge:'font:600 10px/1 var(--font-mono);letter-spacing:.04em;color:#fff;background:'+sc+';padding:5px 8px;border-radius:6px',
       onOpen:()=>{ this._cancelExit(); this.setState({selectedId:j.id}); },
       onDragStart:(e)=>{ this.dragId=j.id; if(e&&e.dataTransfer){ try{ e.dataTransfer.setData('text/plain', String(j.id)); e.dataTransfer.effectAllowed='move'; }catch(_){} } },
@@ -3500,7 +3540,9 @@ class Component extends DCLogic {
       // --i drives the capped 45ms entrance stagger (.jf-stagger); the entrance
       // itself is the .jf-in class on the article, not an inline animation.
       // container-type makes the card respond to its grid column, not the viewport.
-      cardStyle:'display:flex;flex-direction:column;background:var(--card);border-radius:var(--radius);padding:18px;container-type:inline-size;content-visibility:auto;contain-intrinsic-size:auto 420px;--i:'+(idx||0)+';transition:transform var(--dur-fast) var(--ease-soft),box-shadow var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft);border:var(--bw) solid '+edge+';opacity:'+(j.ignore?'.62':'1'),
+      // No content-visibility here: its paint containment clipped the tips at the card edge,
+      // and the hover is a glow, not a lift, so a tip is never painted under a neighbour.
+      cardStyle:'display:flex;flex-direction:column;background:var(--surface);border-radius:var(--radius);container-type:inline-size;--i:'+(idx||0)+';transition:box-shadow var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft);border:var(--bw) solid '+edge+';opacity:'+(j.ignore?'.62':'1'),
       trackerCardStyle:'cursor:grab;background:var(--card);border:var(--bw) solid '+(fav?'var(--accent)':'var(--border)')+';border-radius:var(--r-sm);padding:14px;transition:transform var(--dur-fast) var(--ease-soft),box-shadow var(--dur-fast) var(--ease-soft)'
     });
   }
@@ -3520,26 +3562,25 @@ class Component extends DCLogic {
     const R=React.createElement, b=(k,w,h,st)=>this._bar(k,w,h,st);
     const row=(k,kids,st)=>R('div',{key:k,style:Object.assign({display:'flex',alignItems:'center',gap:'8px'},st||{})},kids);
     return R('article',{key:'skjob'+i,'aria-hidden':'true',
-      style:{display:'flex',flexDirection:'column',background:'var(--card)',
-             border:'var(--bw) solid var(--border)',borderRadius:'var(--radius)',padding:'18px'}},[
-      // row 1 — source badge · industry pill
-      row('r1',[b('site','66px','20px',{borderRadius:'6px'}), b('ind','86px','22px',{borderRadius:'7px',marginLeft:'auto'})]),
-      // row 2 — title, the same two clamped lines the real card allows
-      b('t1','92%','16px',{marginTop:'13px'}),
-      b('t2','56%','16px',{marginTop:'7px'}),
-      // row 3 — company + date · match badge
-      row('r3',[b('co','52%','14px'), b('match','72px','21px',{borderRadius:'7px',marginLeft:'auto'})],{marginTop:'11px'}),
-      // row 4 — location chip · compensation chip
-      row('r4',[b('loc','100%','28px',{borderRadius:'7px',flex:'1 1 auto'}), b('pay','96px','28px',{borderRadius:'7px'})],{margin:'13px 0'}),
-      // row 5 — description, four lines with a short last line
-      b('d1','100%','11px',{marginBottom:'8px'}),
-      b('d2','100%','11px',{marginBottom:'8px'}),
-      b('d3','100%','11px',{marginBottom:'8px'}),
-      b('d4','62%','11px',{marginBottom:'18px'}),
-      // row 6 — the two primary actions
-      row('r6',[b('a1','100%','38px',{borderRadius:'var(--r-sm)',flex:'1 1 auto'}), b('a2','100%','38px',{borderRadius:'var(--r-sm)',flex:'1 1 auto'})],{marginTop:'auto'}),
-      // row 7 — the five icon actions
-      row('r7',[0,1,2,3,4].map(n=>b('i'+n,'100%','34px',{borderRadius:'var(--r-sm)',flex:'1 1 auto'})),{gap:'6px',marginTop:'10px'})
+      style:{display:'flex',flexDirection:'column',background:'var(--surface)',
+             border:'var(--bw) solid transparent',borderRadius:'var(--radius)'}},[
+      // band — source badge · industry pill ‖ match badge · star
+      row('band',[b('site','66px','20px',{borderRadius:'6px'}), b('ind','86px','22px',{borderRadius:'7px'}),
+                  b('match','72px','21px',{borderRadius:'7px',marginLeft:'auto'}), b('star','22px','22px',{borderRadius:'99px'})],
+          {padding:'14px 18px',borderBottom:'var(--bw) solid var(--border)'}),
+      R('div',{key:'body',style:{flex:'1',display:'flex',flexDirection:'column',gap:'10px',padding:'16px 18px 18px'}},[
+        // title — two lines is the common case (it is never clamped)
+        b('t1','92%','16px'), b('t2','56%','16px',{marginTop:'-4px'}),
+        // company + found
+        b('co','52%','14px'),
+        // chips — location · pay
+        row('chips',[b('loc','46%','28px',{borderRadius:'7px'}), b('pay','34%','28px',{borderRadius:'7px'})],{gap:'6px'}),
+        // description — two lines, then "Show more"
+        b('d1','100%','11px'), b('d2','70%','11px'), b('more','68px','11px')
+      ]),
+      // 3×2 action grid
+      R('div',{key:'grid',style:{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:'6px',padding:'14px 18px 18px',borderTop:'var(--bw) solid var(--border)'}},
+        [0,1,2,3,4,5].map(n=>b('g'+n,'100%','36px',{borderRadius:'var(--r-sm)'})))
     ]);
   }
   // Six is what the grid shows above the fold at the common widths; the real feed
