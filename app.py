@@ -11,6 +11,7 @@ from utils.backend.database import init_database
 # regardless of the current working directory (e.g. when run from a git worktree).
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INDEX_HTML = os.path.join(BASE_DIR, 'utils/frontend/templates/index.html')
+LABS_DIR = os.path.join(BASE_DIR, 'utils/frontend/templates/labs')
 
 from utils.backend.routes.config_routes import config_bp
 from utils.backend.routes.scrape_routes import scrape_bp
@@ -47,6 +48,11 @@ LoggerWrapper()
 @application.route('/')
 def index():
     return send_file(INDEX_HTML)
+
+@application.route('/labs/sample')
+def labs_sample():
+    """Job Card Lab: a read-only design sandbox that renders the active workspace's jobs in candidate card layouts."""
+    return send_file(os.path.join(LABS_DIR, 'sample.html'))
 
 @application.route('/api')
 @application.route('/api/help')

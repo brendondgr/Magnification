@@ -9,9 +9,10 @@ Page routes and JSON API endpoints. Endpoint contracts are in `docs/api-contract
 | `/` | GET | Serves the whole UI | `utils/frontend/templates/index.html` |
 | `/api/help` (alias `/api`) | GET | Lists every `/api` route with its methods, one-line summary, and full docstring, built from Flask's route table, so an agent that only knows the port can find its way | `app.py` (`api_help`) |
 | `/static/<path>` | GET | Static JS/images | Flask static handler |
+| `/labs/sample` | GET | Job Card Lab — a read-only design sandbox that renders the active workspace's jobs in candidate card layouts with live knobs and exports the chosen settings (`docs/plans/job-card-lab.md`). Only issues `GET /api/jobs?with_analysis=1` and `GET /api/profile`. | `utils/frontend/templates/labs/sample.html` |
 
-These are the only non-API routes. The UI is a single file — there are no HTML partials and no
-partial-fetching endpoints.
+These are the only non-API routes. The app UI is a single file — there are no HTML partials and no
+partial-fetching endpoints. The lab page is a separate plain HTML file, not part of the app.
 
 ### Client-side view routing (hash)
 

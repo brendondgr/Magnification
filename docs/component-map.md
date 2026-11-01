@@ -12,7 +12,10 @@ Ownership of the frontend. Source: `utils/frontend/`.
 | File | Role |
 | --- | --- |
 | `templates/index.html` | The whole app: an `<x-dc>` template (header, sidebar, New Jobs grid, Tracker kanban, job detail panel, Profile panel, Options panel, Find Jobs modal) + a `<script type="text/x-dc">` block holding `class Component extends DCLogic` (all state, methods, and `renderVals()`). |
+| `static/js/card-format.js` | `window.MagCardFormat` — `fmtLocation` ("City, ST") and `fmtPay` ("$145k–210k/yr" + extras flag) for the job card's chips. Plain script, also exported for node (`tests/frontend/test_card_format.py`). Loaded by `index.html` and the lab. |
 | `static/js/dc-runtime.js` | Vendored runtime: parses `<x-dc>` + the component script, loads React/ReactDOM/Babel from unpkg, and renders. Reads the component from the inline script's `textContent` (no external-src support). **One local patch:** `createPseudoSheet` wraps generated `:hover` rules in `@media (hover:hover) and (pointer:fine)` so hover states never stick on touch. |
+
+| `templates/labs/sample.html` | **Job Card Lab** (`/labs/sample`), a standalone vanilla-JS design sandbox — not dc-runtime, not linked from the app. Renders real jobs plus stress samples in six card layouts (Current, Clean stack, Header band, Score rail, List rows, Minimal + drawer) with knobs for content, actions, fields and look; exports the chosen settings as JSON. Read-only: card buttons are inert except Open posting. See `docs/plans/job-card-lab.md`. |
 
 > **File-size exception:** `index.html` far exceeds the repo's 800-line guideline (~2,800 lines).
 > It is a generated single-file design export and the runtime requires the component class
@@ -43,21 +46,20 @@ ignore/applied state; saved jobs are excluded from the New Jobs feed. Applying r
 Saved: `markApplied` calls `unsave(id)` when the job was saved, so a job lives in Saved *or* the
 Tracker, not both.
 
-**Job card (New Jobs + Saved), row-based:** the `decorate(job)` view-model drives a 7-row
-`<article>` — five information rows, then the two action rows:
+**Job card (New Jobs + Saved), Header band** (picked in the Job Card Lab,
+`docs/plans/job-card-lab.md`): the `decorate(job)` view-model drives an `<article>` in three parts.
 
-| Row | Left | Right |
-| --- | --- | --- |
-| 1 | source pill (`siteBadge`) | industry tag (`industryBadge`/`industryDot`, colored per `Component.INDUSTRY_COLORS`, `margin-left:auto`; only when `hasIndustry`) |
-| 2 | title — `-webkit-line-clamp:2`, never more than two lines | — |
-| 3 | company + extraction date in parentheses (`foundOn`, back-to-back) | match % + "?" breakdown (only when `hasMatch`) |
-| 4 | location pill | compensation pill (`compensationColor`: pay-green, or muted for "Not Specified") |
-| 5 | description — `-webkit-line-clamp:4`, never more than four lines | — |
+| Part | Content |
+| --- | --- |
+| Band (`bandStyle`, tinted 11% by the industry color) | source pill (`siteBadge`) · industry tag (`industryBadge`/`industryDot`, only when `hasIndustry`) ‖ match % + "?" breakdown (only when `hasMatch`) · favorite star (`onFavorite`, `starBtn`, filled when on) |
+| Body | title (never clamped) · company + relative found date (`ago`, full date in `title`) · chips · description |
+| Chips | short location (`locShort`, listed string in `locTip`) · **Remote** / **Part-time** (`tagRemote`/`tagPartTime`) · compact pay (`payShort` + `+` when `payExtra`, listed string in `payTip`; `payChip` is pay-green, or muted for "Not Specified") |
+| Description | `shortDesc`, clamped to 2 lines until **Show more** (`onToggleDesc`, per-job `state.descOpen`); the toggle shows past ~120 characters (`descLong`) |
+| Actions (3×2 grid, `data-cardgrid`) | Details (`onOpen`) · Save (`onSave`, `gridSaveBtn`) · Hide (`onIgnore`, `gridHideBtn`) / Block company (`onBlock`) · Open posting (`onLink`) · **Applied** (`onMarkApplied`, `gridGoBtn`, the one filled button) |
 
-Row 6 is the primary actions — **Generate** (`onApply` → Application Mode; renamed from
-"Apply") + **Applied** (`onMarkApplied`); row 7 is the icon-button row — Info (`onOpen`), Block
-company (`onBlock`), Hide (`onIgnore`), Save (`onSave`), Link out (`onLink`), sharing the
-neutral `iconBtn` style with the stateful `blockBtn`/`ignoreBtn`/`saveBtn`.
+Location and pay go through `window.MagCardFormat` (`static/js/card-format.js`, loaded before the
+runtime and shared with the lab). Generate is no longer on the card; `openApply` stays reachable
+from the job detail panel.
 
 **Job detail header** — two rows, no logo placeholder or pulsing dot:
 
@@ -140,8 +142,8 @@ job fields).
 Header, left to right: logo + wordmark, the **workspace switcher** (`data-wsswitch`: active
 workspace name + chevron, opens the `data-overlay="workspace"` popover to switch, create or
 manage; shown on phones too, where the wordmark is hidden to make room), then the nav.
-Job cards append the board's **Remote** / **Part-time** signals to the location chip
-(`decorate` → `workTags`, from the job's `is_remote` / `job_type`).
+Job cards show the board's **Remote** / **Part-time** signals as their own chips
+(`decorate` → `tagRemote` / `tagPartTime`, from the job's `is_remote` / `job_type`).
 
 Header nav order: **New Jobs · Tracker · Profile · Find Jobs · Options · theme toggle**
 (Profile left of Find Jobs, Options right, and a `role="switch"` sun/moon pill right of
@@ -243,7 +245,8 @@ the focus trap, and focus restore all depend on it.
 
 Utility classes defined in the `<helmet>` `<style>`: `.jf-skel` (shimmer), `.jf-in` +
 `.jf-stagger` (the signature entrance), `.jf-reveal` (scroll-driven), `.jf-spin`, `.jf-skip`.
-Layout hooks: `data-cardactions` / `data-cardicons` (container queries), `data-carddesc` /
+Layout hooks: `data-cardgrid` + `data-lf`/`data-ls` (container queries swap long grid labels for
+short ones), `data-tip-align` (edge-anchored tips), `data-carddesc` /
 `data-cardtitle` (mobile type floor), `data-wrap` (`overflow-wrap:anywhere`), `data-tip` (tooltip
 and the coarse-pointer touch floor).
 

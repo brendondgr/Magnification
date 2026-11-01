@@ -96,5 +96,5 @@ def test_every_card_surface_uses_the_favorite_border(html):
     # New Jobs + Saved share cardStyle; the Tracker card has its own favorite-aware style.
     assert html.count('style="{{ job.cardStyle }}"') == 2
     assert 'style="{{ job.trackerCardStyle }}"' in html
-    assert "const edge=j.ignore?'var(--danger)':(fav?'var(--accent)':'var(--border)');" in html
+    assert "const edge=j.ignore?'var(--danger)':(fav?'var(--accent)':'transparent');" in html
     assert "trackerCardStyle:'cursor:grab;background:var(--card);border:var(--bw) solid '+(fav?'var(--accent)'" in html

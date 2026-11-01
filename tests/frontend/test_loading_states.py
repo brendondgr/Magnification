@@ -82,12 +82,12 @@ def test_skeleton_utility_is_theme_agnostic_and_sweeps_the_background(html):
 
 
 def test_skeleton_card_traces_every_row_of_the_real_card(html):
-    """Same seven rows as decorate()'s card, with a short final text line."""
+    """Same band, body, and 3×2 grid as decorate()'s card, with a short final text line."""
     assert "skeletonJobCard(i)" in html
-    for marker in ("row 1 — source badge", "row 5 — description", "row 7 — the five icon actions"):
+    for marker in ("band — source badge", "description — two lines", "3×2 action grid"):
         assert marker in html
     # last description line is shorter than the rest (§3.2)
-    assert "b('d4','62%','11px'" in html
+    assert "b('d2','70%','11px'" in html
 
 
 def test_skeleton_containers_are_marked_busy_and_hidden_from_readers(html):
@@ -241,8 +241,8 @@ def test_full_height_sections_use_dvh(html):
 
 def test_cards_query_their_container_not_the_viewport(html):
     assert "container-type:inline-size" in html
-    assert "@container (max-width: 320px)" in html
-    assert "[data-cardactions]{flex-direction:column}" in html
+    assert "@container (max-width: 400px)" in html
+    assert "[data-cardgrid] [data-ls]{display:inline}" in html
 
 
 def test_type_and_gutters_are_fluid(html):
@@ -255,8 +255,10 @@ def test_reading_text_holds_a_14px_floor_on_phones(html):
     assert "[data-carddesc]{font-size:14px !important" in html
 
 
-def test_offscreen_cards_are_cheap_to_skip(html):
-    assert "content-visibility:auto;contain-intrinsic-size:auto 420px" in html
+def test_cards_do_not_clip_their_tooltips(html):
+    """content-visibility:auto implies paint containment, which cut the tips off at the card
+    edge; the card no longer sets it (docs/plans/job-card-lab.md)."""
+    assert "content-visibility:auto" not in html
 
 
 # --------------------------------------------------------------------------- #

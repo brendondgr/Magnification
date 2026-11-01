@@ -90,7 +90,8 @@ def test_find_jobs_saves_search_targets_and_strict_type(html):
 
 
 def test_job_cards_show_remote_and_part_time(html):
-    assert html.count("{{ job.workTags }}") == 2  # New Jobs + Saved cards
+    # New Jobs + Saved cards: each signal is its own chip.
+    assert html.count("{{ job.tagRemote }}") == 2 and html.count("{{ job.tagPartTime }}") == 2
     assert "jobType:j.job_type||'', isRemote:j.is_remote===true" in html
 
 

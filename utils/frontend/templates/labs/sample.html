@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Card Lab</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png">
+<script src="/static/js/card-format.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Newsreader:wght@500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<!--
+  Job Card Lab (/labs/sample) — a design sandbox, not part of the app.
+  It reads the active workspace's jobs (GET /api/jobs, GET /api/profile) and renders them in
+  several candidate card layouts with live knobs. It never writes: every card button is inert
+  apart from "Open posting". The chosen settings are exported as JSON to hand back for the
+  real redesign in index.html. See docs/plans/job-card-lab.md.
+-->
+<style>
+  /* Theme tokens mirror Component.THEMES in index.html. */
+  :root,[data-theme="arctic"]{
+    --bg:#E9EDF1;--surface:#F7F6F5;--surface2:#FFFFFF;--text:#132433;--muted:#5B6B7A;
+    --border:#D7DEE5;--border2:#B7C3CE;--accent:#F4A226;--accent-ink:#132433;--accent-text:#985C07;--accent2:#223140;
+    --ok:#356B4E;--danger:#B23B36;--card:#FCFBFA;--font-head:'Newsreader',serif;
+    --shadow:0 18px 44px -18px rgba(19,36,51,.35);
+  }
+  [data-theme="midnight"]{
+    --bg:#0C1826;--surface:#132433;--surface2:#1B3145;--text:#F7F6F5;--muted:#8CA0B3;
+    --border:#24394E;--border2:#35506A;--accent:#F4A226;--accent-ink:#132433;--accent-text:#F4A226;--accent2:#8CA0B3;
+    --ok:#3FCF8E;--danger:#F26D6D;--card:#172B3C;--font-head:'Space Grotesk',sans-serif;
+    --shadow:0 20px 50px -14px rgba(4,10,17,.75);
+  }
+  :root{
+    --font-body:'Archivo',sans-serif;--font-mono:'JetBrains Mono',monospace;
+    --dur-fast:140ms;--dur-base:220ms;--ease-soft:cubic-bezier(.33,1,.68,1);--ease-out:cubic-bezier(.16,1,.30,1);
+    --focus:#F4A226;--r-sm:8px;
+    /* knobs, rewritten by applySettings() */
+    --radius:12px;--pad:18px;--gap:10px;--min-col:340px;--frame:none;--title-lines:2;--desc-lines:3;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:400 14px/1.5 var(--font-body);overflow-wrap:break-word;text-wrap:pretty}
+  button{font:inherit;color:inherit}
+  :where(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+
+  /* ---------- lab chrome ---------- */
+  .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#132433;color:#F7F6F5;border-bottom:1px solid #24394E}
+  .top h1{margin:0;font:600 17px/1.2 'Space Grotesk',sans-serif;letter-spacing:-.01em}
+  .top .crumb{font:500 12px/1 var(--font-mono);color:#8CA0B3}
+  .top .crumb a{color:#F4A226;text-decoration:none}
+  .top .note{font:400 12px/1.3 var(--font-body);color:#8CA0B3} .top .sp{flex:1}
+  .tbtn{height:36px;padding:0 14px;border-radius:var(--r-sm);border:1px solid #35506A;background:transparent;color:#F7F6F5;font:600 13px/1 var(--font-body);cursor:pointer}
+  .tbtn.primary{background:#F4A226;color:#132433;border-color:#F4A226} .tbtn.panel-toggle{display:none}
+  .shell{display:grid;grid-template-columns:310px minmax(0,1fr);min-height:calc(100vh - 57px)}
+  .panel{position:sticky;top:57px;align-self:start;max-height:calc(100vh - 57px);overflow:auto;padding:14px 14px 40px;background:var(--surface);border-right:1px solid var(--border)}
+  .grp{border-bottom:1px solid var(--border);padding:10px 0 14px}
+  .grp h2{margin:0 0 10px;font:700 11px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .ctl{margin:0 0 12px} .ctl > .lbl{display:flex;justify-content:space-between;gap:8px;font:600 12px/1.3 var(--font-body);margin-bottom:6px}
+  .ctl > .lbl output{font:500 11px/1.3 var(--font-mono);color:var(--muted)}
+  .ctl .hint{font:400 11px/1.4 var(--font-body);color:var(--muted);margin-top:4px}
+  .seg{display:flex;flex-wrap:wrap;gap:4px}
+  .seg button{flex:1 1 auto;min-height:30px;padding:4px 9px;border:1px solid var(--border2);border-radius:7px;background:transparent;font:500 12px/1.2 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft)}
+  .seg button:hover{background:var(--surface2)} .seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+  .chk{display:flex;align-items:center;gap:8px;font:500 13px/1.3 var(--font-body);margin:0 0 7px;cursor:pointer}
+  .chk input{width:16px;height:16px;accent-color:var(--accent);margin:0} .fields{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  textarea.notes{width:100%;min-height:90px;resize:vertical;padding:8px 10px;border:1px solid var(--border2);border-radius:var(--r-sm);background:var(--surface2);color:var(--text);font:400 13px/1.45 var(--font-body)}
+  .presets{display:flex;flex-wrap:wrap;gap:6px}
+  .presets button{padding:6px 10px;border:1px solid var(--border2);border-radius:99px;background:var(--surface2);font:600 12px/1 var(--font-body);cursor:pointer}
+  .stage-wrap{padding:22px 22px 80px;min-width:0} .stage{max-width:var(--frame);margin:0 auto}
+  .stage.framed{outline:1px dashed var(--border2);outline-offset:8px}
+  .stage-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+  .stage-head h2{margin:0;font:600 24px/1.1 var(--font-head);letter-spacing:-.01em}
+  .stage-head p{margin:0;font:400 13px/1.4 var(--font-body);color:var(--muted)}
+  .cmp-title{margin:34px 0 12px;font:600 18px/1.2 var(--font-head)}
+  .cmp-title small{font:400 12px/1 var(--font-mono);color:var(--muted);margin-left:8px}
+  .msg{padding:50px 20px;text-align:center;color:var(--muted)}
+
+  /* ---------- shared card primitives ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--min-col),100%),1fr));gap:16px;align-items:stretch}
+  .grid.top-align{align-items:start} .grid.is-list{grid-template-columns:1fr;gap:10px}
+  .card{position:relative;display:flex;flex-direction:column;gap:var(--gap);padding:var(--pad);background:var(--card);border-radius:var(--radius);container-type:inline-size;min-width:0;
+    transition:transform var(--dur-fast) var(--ease-soft),box-shadow var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft)}
+  .edge-border .card{border:1px solid var(--border)}
+  .edge-shadow .card{border:1px solid transparent;box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px -10px rgba(0,0,0,.25)}
+  .edge-flat .card{border:1px solid transparent;background:var(--surface)}
+  .card.fav{border-color:var(--accent)!important} .card.contain{content-visibility:auto;contain-intrinsic-size:auto 420px}
+  .hover-lift .card:hover{transform:translateY(-2px);box-shadow:var(--shadow);z-index:2}
+  .hover-glow .card:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent),var(--shadow);z-index:2}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0} .sp{flex:1}
+  .site{font:600 10px/1 var(--font-mono);letter-spacing:.04em;color:#fff;padding:5px 8px;border-radius:6px;white-space:nowrap}
+  .ind{display:inline-flex;align-items:center;gap:5px;font:600 11px/1 var(--font-mono);letter-spacing:.02em;color:var(--ic);background:color-mix(in srgb,var(--ic) 12%,transparent);border:1px solid var(--ic);padding:4px 8px;border-radius:7px;white-space:nowrap}
+  .ind i{width:7px;height:7px;border-radius:99px;background:var(--ic0)}
+  .title{margin:0;font:600 16px/1.3 var(--font-body);overflow-wrap:anywhere}
+  .clamp-t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--title-lines);overflow:hidden}
+  .co{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font:500 13px/1.35 var(--font-body);color:var(--muted);overflow-wrap:anywhere}
+  .co .date{font:400 11px/1.35 var(--font-mono)}
+  .meta-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:inline-flex;align-items:flex-start;gap:5px;max-width:100%;font:500 12px/1.35 var(--font-mono);color:var(--muted);padding:5px 8px;background:var(--bg);border:1px solid var(--border);border-radius:7px;overflow-wrap:anywhere}
+  .chip svg{flex:0 0 auto;margin-top:2px} .chip.pay{color:var(--ok);font-weight:600}
+  .chip.pay.none,.kv dd.none{color:var(--muted);font-weight:500} .chip.tag{color:var(--accent-text);font-weight:600}
+  .plus{margin-left:3px;font-weight:700;opacity:.8} [data-tip]:not(button){cursor:help}
+  .meta-inline{font:500 12px/1.5 var(--font-mono);color:var(--muted);overflow-wrap:anywhere}
+  .meta-inline .pay{color:var(--ok);font-weight:600} .meta-inline .tag{color:var(--accent-text);font-weight:600}
+  .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font:400 12px/1.4 var(--font-body)}
+  .kv dt{color:var(--muted);font:600 10px/1.8 var(--font-mono);text-transform:uppercase;letter-spacing:.06em}
+  .kv dd{margin:0;overflow-wrap:anywhere} .kv dd.pay{color:var(--ok);font-weight:600}
+  .desc{margin:0;font:400 13px/1.6 var(--font-body);color:var(--muted);overflow-wrap:anywhere}
+  .clamp-d{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--desc-lines);overflow:hidden}
+  .more{align-self:flex-start;margin-top:-6px;padding:2px 0;border:none;background:none;color:var(--accent-text);font:600 12px/1.4 var(--font-body);cursor:pointer}
+  .more[hidden]{display:none}
+  .match-badge{font:700 11px/1 var(--font-mono);color:var(--mc);background:var(--bg);border:1px solid var(--mc);padding:5px 8px;border-radius:7px;white-space:nowrap}
+  .ring{position:relative;display:inline-grid;place-items:center;flex:0 0 auto}
+  .ring svg{display:block;transform:rotate(-90deg)} .ring b{position:absolute;font:700 11px/1 var(--font-mono);color:var(--mc)} .ring.lg b{font-size:17px}
+  .ring.lg small{position:absolute;top:62%;font:500 9px/1 var(--font-mono);color:var(--muted);letter-spacing:.06em}
+  .mbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font:700 11px/1 var(--font-mono);color:var(--mc)}
+  .mbar span{height:5px;border-radius:99px;background:var(--border);overflow:hidden}
+  .mbar span i{display:block;height:100%;width:var(--pct);background:var(--mc);border-radius:inherit}
+  .foot{display:flex;flex-direction:column;gap:8px;margin-top:auto} .grid.top-align .foot{margin-top:4px}
+  .prim{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 14px;border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;white-space:nowrap;
+    transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),filter var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)}
+  .btn:active{transform:scale(.97)} .btn.go:hover{filter:brightness(1.06)}
+  .btn.go{flex:1 1 120px;background:var(--accent);color:var(--accent-ink);border:none}
+  .btn.ghost{flex:1 1 120px;background:transparent;border:1px solid var(--border2)}
+  .btn.ghost:hover,.btn-sec:hover,.btn-ic:hover{background:var(--surface2);border-color:var(--accent)}
+  .sec{display:flex;flex-wrap:wrap;gap:6px}
+  .btn-sec{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1 1 auto;min-height:32px;padding:0 10px;border:1px solid var(--border2);border-radius:var(--r-sm);background:transparent;color:var(--muted);font:600 12px/1 var(--font-body);cursor:pointer;white-space:nowrap;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),color var(--dur-fast) var(--ease-soft)}
+  .sec-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .sec-grid .btn-sec{min-height:36px;padding:0 8px;gap:6px}
+  .sec-grid .btn-sec svg{flex:0 0 auto} .sec-grid .ls{display:none}
+  .sec-grid .btn-sec.go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)} .sec-grid .btn-sec.go:hover{filter:brightness(1.06)}
+  .sec-grid.tiles .btn-sec{flex-direction:column;gap:4px;min-height:52px;padding:6px 4px;white-space:normal;text-align:center;line-height:1.15;font-size:11px}
+  /* Row-style cells are too narrow for the long labels below ~400px: swap to the short form
+     (the full label stays in the tip and the accessible name). */
+  @container (max-width:400px){
+    .sec-grid:not(.tiles) .lf:has(+ .ls){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .sec-grid:not(.tiles) .ls{display:inline}
+  }
+  .btn-ic{display:inline-flex;align-items:center;justify-content:center;flex:1 1 34px;min-width:34px;height:34px;padding:0;border:1px solid var(--border2);border-radius:var(--r-sm);background:transparent;color:var(--muted);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),color var(--dur-fast) var(--ease-soft)}
+  .btn-ic.solo{flex:0 0 auto;width:38px;height:38px}
+  .btn-ic.on,.btn-sec.on{color:var(--accent-text);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  .btn-ic.danger:hover,.btn-sec.danger:hover{color:var(--danger);border-color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
+  .star{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:none;border-radius:99px;background:transparent;color:var(--muted);cursor:pointer}
+  .star:hover{background:var(--surface2);color:var(--accent-text)} .star.on{color:var(--accent)} .star.on svg{fill:currentColor}
+  /* secondary actions revealed on hover/focus; always shown where hover isn't real */
+  @media (hover:hover) and (pointer:fine){
+    .sec-hover{opacity:0;transform:translateY(3px);transition:opacity var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)}
+    .card:hover .sec-hover,.card:focus-within .sec-hover{opacity:1;transform:none}
+  }
+  @media (pointer:coarse){ .btn,.btn-sec,.btn-ic,.star,.seg button{min-height:44px} .btn-ic{min-width:44px} }
+
+  /* ---------- menu popover (top layer, so the card never clips it) ---------- */
+  .menu{position:fixed;inset:auto;margin:0;padding:6px;min-width:200px;border:1px solid var(--border2);border-radius:10px;background:var(--surface2);color:var(--text);box-shadow:var(--shadow)}
+  .menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:none;border-radius:7px;background:transparent;font:500 13px/1 var(--font-body);cursor:pointer;text-align:left}
+  .menu button:hover,.menu button:focus-visible{background:var(--bg)} .menu button.danger{color:var(--danger)}
+  .menu hr{border:none;border-top:1px solid var(--border);margin:4px 2px}
+
+  /* ---------- tooltips: floating (body-level, clamped to the viewport) or CSS (as today) ---------- */
+  #tip{position:fixed;left:0;top:0;z-index:100;padding:5px 9px;background:var(--text);color:var(--card);font:600 11px/1 var(--font-mono);letter-spacing:.02em;white-space:nowrap;border-radius:6px;box-shadow:var(--shadow);pointer-events:none;opacity:0;transition:opacity var(--dur-fast) var(--ease-soft)}
+  #tip.on{opacity:1}
+  .tips-css [data-tip]{position:relative}
+  .tips-css [data-tip]::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);padding:5px 9px;background:var(--text);color:var(--card);font:600 11px/1 var(--font-mono);white-space:nowrap;border-radius:6px;opacity:0;pointer-events:none;z-index:60;transition:opacity var(--dur-fast) var(--ease-soft)}
+  .tips-css [data-tip]:hover::after,.tips-css [data-tip]:focus-visible::after{opacity:1}
+
+  /* ---------- variant: current (faithful copy of today's card, for comparison) ---------- */
+  .v-current{gap:0;padding:18px}
+  .v-current .title{margin-top:11px;font-size:16px;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .v-current .r3{display:flex;align-items:center;gap:10px;margin-top:7px;flex-wrap:nowrap}
+  .v-current .ell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .v-current .r3 .who{flex:1;min-width:0;display:flex;align-items:baseline;gap:5px;font:400 13px/1.3 var(--font-body);color:var(--muted)}
+  .v-current .r4{display:flex;align-items:center;gap:8px;margin:13px 0}
+  .v-current .r4 .chip{flex:1;min-width:0;align-items:center;flex-wrap:nowrap}
+  .v-current .r4 .chip.pay{flex:0 0 auto;white-space:nowrap}
+  .v-current .desc{margin:0 0 16px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+  .v-current .prim{flex-wrap:nowrap;margin-top:auto}
+  .v-current .btn{min-width:104px}
+  .v-current .sec{flex-wrap:nowrap;margin-top:10px}
+  .v-current .qm{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:99px;border:1px solid var(--border2);background:transparent;color:var(--muted);font:700 11px/1 var(--font-mono);padding:0;cursor:pointer}
+  @container (max-width:320px){ .v-current .prim{flex-direction:column} }
+
+  /* ---------- variant: banded ---------- */
+  .v-banded{padding:0;gap:0;overflow:visible}
+  .v-banded .band{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px var(--pad);background:color-mix(in srgb,var(--ic0,var(--border)) 11%,var(--card));border-bottom:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0}
+  .v-banded .body{display:flex;flex-direction:column;gap:var(--gap);padding:var(--pad) var(--pad) 0}
+  .v-banded .foot{padding:var(--pad);border-top:1px solid var(--border);margin-top:auto}
+  .v-banded .bodywrap{display:flex;flex-direction:column;flex:1;gap:var(--gap);padding-bottom:var(--pad)}
+
+  /* ---------- variant: score rail ---------- */
+  .v-split .si{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto;column-gap:14px;row-gap:var(--gap)}
+  .v-split .rail{display:flex;flex-direction:column;align-items:center;gap:8px;padding-right:14px;border-right:1px solid var(--border);min-width:74px}
+  .v-split .rail .pay{font:700 12px/1.3 var(--font-mono);color:var(--ok);text-align:center;max-width:96px;overflow-wrap:anywhere}
+  .v-split .rail .pay.none{color:var(--muted);font-weight:500}
+  .v-split .main{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+  .v-split .foot{grid-column:1/-1}
+  @container (max-width:300px){
+    .v-split .si{grid-template-columns:minmax(0,1fr)}
+    .v-split .rail{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;border-right:none;border-bottom:1px solid var(--border);padding:0 0 10px}
+  }
+
+  /* ---------- variant: list rows ---------- */
+  .v-list{padding:12px var(--pad)}
+  .v-list .li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"score main acts" "detail detail detail";align-items:center;column-gap:16px;row-gap:0}
+  .v-list .lscore{grid-area:score}
+  .v-list .lmain{grid-area:main;display:flex;flex-direction:column;gap:4px;min-width:0}
+  .v-list .lacts{grid-area:acts;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:440px}
+  .v-list .lacts .prim{flex-wrap:nowrap}
+  .v-list .lacts .btn.go,.v-list .lacts .btn.ghost{flex:0 0 auto}
+  .v-list .lacts .sec{flex-wrap:nowrap}
+  .v-list .lacts .btn-ic{flex:0 0 34px}
+  .v-list .ldetail{grid-area:detail;display:none;flex-direction:column;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+  .v-list.open .ldetail{display:flex}
+  .expand svg{transition:transform var(--dur-base) var(--ease-out)}
+  .open .expand svg{transform:rotate(180deg)}
+  @container (max-width:760px){
+    .v-list .li{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"score main" "acts acts" "detail detail";row-gap:10px}
+    .v-list .lacts{justify-content:flex-start;max-width:none}
+    .v-list .lacts .sec{flex-wrap:wrap}
+  }
+
+  /* ---------- variant: minimal + drawer ---------- */
+  .v-minimal .mhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+  .v-minimal .drawer{display:none;flex-direction:column;gap:var(--gap);padding-top:var(--gap);border-top:1px dashed var(--border2)}
+  .v-minimal.open .drawer{display:flex}
+  .v-minimal .foot{flex-direction:row;flex-wrap:wrap;align-items:center}
+  .v-minimal .foot .prim{flex:1 1 200px}
+
+  @media (max-width:900px){
+    .shell{grid-template-columns:minmax(0,1fr)}
+    .panel{position:static;max-height:none;display:none;border-right:none;border-bottom:1px solid var(--border)}
+    body.panel-open .panel{display:block}
+    .tbtn.panel-toggle{display:inline-block}
+    .stage-wrap{padding:16px 16px 60px}
+  }
+  @media (prefers-reduced-motion:reduce){ *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important} }
+  dialog{max-width:min(640px,calc(100vw - 32px));width:100%;border:1px solid var(--border2);border-radius:12px;background:var(--surface);color:var(--text);padding:18px}
+  dialog::backdrop{background:rgba(4,10,17,.5)}
+  dialog textarea{width:100%;min-height:300px;font:400 12px/1.5 var(--font-mono);padding:10px;border:1px solid var(--border2);border-radius:8px;background:var(--surface2);color:var(--text)}
+  dialog .row{justify-content:flex-end;margin-top:10px}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);z-index:120;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:10px;background:#132433;color:#F7F6F5;font:500 13px/1.4 var(--font-body);box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity var(--dur-base) var(--ease-out),transform var(--dur-base) var(--ease-out)}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body data-theme="arctic">
+<header class="top">
+  <button class="tbtn panel-toggle" id="panelToggle" aria-expanded="false" aria-controls="panel">Controls</button>
+  <div>
+    <div class="crumb"><a href="/">Magnification</a> / labs / sample</div>
+    <h1>Job Card Lab</h1>
+  </div>
+  <span class="note">Read-only: card buttons here don't change any job.</span>
+  <span class="sp"></span>
+  <button class="tbtn" id="resetBtn">Reset</button>
+  <button class="tbtn primary" id="exportBtn">Export my pick</button>
+</header>
+<div class="shell">
+  <aside class="panel" id="panel" aria-label="Card design controls"></aside>
+  <main class="stage-wrap" id="main">
+    <div class="stage" id="stage"><div class="msg">Loading jobs…</div></div>
+  </main>
+</div>
+<div id="tip" role="tooltip" aria-hidden="true"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="exportDlg" aria-labelledby="expTitle">
+  <h2 id="expTitle" style="margin:0 0 6px;font:600 18px/1.2 var(--font-head)">Your card settings</h2>
+  <p style="margin:0 0 10px;font-size:13px;color:var(--muted)">Paste this back to Claude to build it into the real job cards.</p>
+  <textarea id="expText" readonly aria-label="Exported settings"></textarea>
+  <div class="row"><button class="tbtn" style="color:var(--text);border-color:var(--border2)" id="expClose">Close</button><button class="tbtn primary" id="expCopy">Copy</button></div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+const STORE = 'mag-lab-cards-v1';
+const SITE_COLORS = {LinkedIn:'#0A66C2',Indeed:'#2557A7',Glassdoor:'#0CAA41',ZipRecruiter:'#3A7D34',Google:'#EA4335'};
+const SITE_LABEL = {indeed:'Indeed',linkedin:'LinkedIn',glassdoor:'Glassdoor',zip_recruiter:'ZipRecruiter',google:'Google'};
+const INDUSTRY_COLORS = {Tech:'#00C2FF',Health:'#00E5A0',Finance:'#FFC53D',Business:'#B57BFF',Industrial:'#FF8A3D',Science:'#4DD4FF',Education:'#FF5DA2',Government:'#7C9CFF',Retail:'#FF4D6A',Media:'#FF6AD5',Legal:'#C0A16B',Energy:'#7CFC5A',Other:'#9AA0A6'};
+const NO_PAY = 'Not Specified';
+const VARIANTS = [
+  ['current','Current','Today’s card, unchanged — the baseline. Ignores most knobs.'],
+  ['stacked','Clean stack','Same reading order as today, but nothing is cut off: rows wrap, the description expands in place.'],
+  ['banded','Header band','Source, industry and match live in a tinted header strip; actions sit in a separated footer.'],
+  ['split','Score rail','A left rail carries the match ring and pay so the right side is all reading text.'],
+  ['list','List rows','One full-width row per job; the description and details open under the row.'],
+  ['minimal','Minimal + drawer','Only title, company, match and pay up front; everything else is one click away.'],
+];
+const DEFAULTS = {
+  variant:'stacked', compare:false, theme:'arctic', density:'comfortable', minCol:340, frame:1600, equal:true,
+  titleLines:0, descLines:3, descExpand:true, meta:'chips', match:'ring', dateFmt:'relative', locFmt:'short', payFmt:'compact',
+  primary:'full', actions:'labels', gridStyle:'row', tipEngine:'floating',
+  show:{site:true, industry:true, company:true, date:true, location:true, tags:true, pay:true, match:true, desc:true, star:true},
+  edge:'border', radius:12, hover:'lift', contain:false,
+  data:'mix', count:12, sort:'match', notes:''
+};
+const PRESETS = {
+  'Your pick':{variant:'banded', titleLines:0, descLines:2, meta:'chips', match:'badge', locFmt:'short', payFmt:'compact', primary:'none', actions:'grid', gridStyle:'row', edge:'flat', hover:'glow'},
+  'Today':{variant:'current'},
+  'Readable stack':{variant:'stacked', titleLines:0, descLines:3, meta:'chips', match:'ring', actions:'labels', primary:'full'},
+  'Dashboard band':{variant:'banded', titleLines:0, descLines:2, meta:'table', match:'badge', actions:'icons', primary:'full'},
+  'Score-first':{variant:'split', minCol:420, titleLines:0, descLines:3, meta:'inline', match:'ring', actions:'hover', primary:'compact'},
+  'Dense list':{variant:'list', density:'compact', titleLines:0, meta:'inline', match:'ring', actions:'icons', primary:'compact'},
+  'Calm minimal':{variant:'minimal', minCol:320, meta:'table', match:'ring', actions:'menu', primary:'compact', descLines:99},
+};
+const CONTROLS = [
+  {group:'Layout', items:[
+    {key:'variant', type:'seg', label:'Card style', options:VARIANTS.map(v=>[v[0],v[1]])},
+    {key:'compare', type:'check', label:'Compare every style side by side'},
+    {key:'minCol', type:'range', label:'Minimum card width', min:240, max:620, step:10, fmt:v=>v+'px', hint:'Sets how many columns fit. List rows ignore it.'},
+    {key:'frame', type:'range', label:'Stage width', min:320, max:1600, step:10, fmt:v=>v>=1600?'full':v+'px', hint:'Shrink to test a phone or a narrow lane.'},
+    {key:'density', type:'seg', label:'Density', options:[['compact','Compact'],['comfortable','Comfortable'],['spacious','Spacious']]},
+    {key:'equal', type:'check', label:'Equal-height cards in a row'},
+  ]},
+  {group:'Content', items:[
+    {key:'titleLines', type:'seg', label:'Title lines', options:[[0,'All'],[1,'1'],[2,'2'],[3,'3']]},
+    {key:'descLines', type:'seg', label:'Description lines', options:[[0,'Hide'],[2,'2'],[3,'3'],[4,'4'],[6,'6'],[99,'All']]},
+    {key:'descExpand', type:'check', label:'“More” expands the description in place'},
+    {key:'meta', type:'seg', label:'Location / pay / type', options:[['chips','Chips'],['inline','Inline'],['table','Table']]},
+    {key:'locFmt', type:'seg', label:'Location', options:[['short','City, ST'],['city','City'],['full','As listed']], hint:'Hover a shortened location to see it as listed.'},
+    {key:'payFmt', type:'seg', label:'Pay', options:[['compact','$145k–210k/yr'],['full','As listed']], hint:'“+” marks bonus / equity / OTE; hover for the listed text.'},
+    {key:'match', type:'seg', label:'Match score', options:[['badge','Badge'],['ring','Ring'],['bar','Bar'],['none','Hide']]},
+    {key:'dateFmt', type:'seg', label:'Found date', options:[['relative','8d ago'],['short','Oct 24'],['iso','2026-10-24']]},
+  ]},
+  {group:'Actions', items:[
+    {key:'primary', type:'seg', label:'Generate / Applied', options:[['full','Two buttons'],['compact','Button + icon'],['none','Hide']]},
+    {key:'actions', type:'seg', label:'Other actions', options:[['grid','3×2 grid'],['labels','Labeled'],['icons','Icons'],['hover','On hover'],['menu','⋯ menu']], hint:'The 3×2 grid replaces Generate and folds Applied in.'},
+    {key:'gridStyle', type:'seg', label:'Grid buttons', options:[['row','Icon + label'],['tile','Icon over label']]},
+    {key:'tipEngine', type:'seg', label:'Icon tooltips', options:[['floating','Floating'],['css','CSS (today)']], hint:'Floating tips sit above the page, so neighbouring cards and the card edge can’t cover them.'},
+  ]},
+  {group:'Fields', items:[{type:'fields'}]},
+  {group:'Look', items:[
+    {key:'theme', type:'seg', label:'Theme', options:[['arctic','Arctic'],['midnight','Midnight']]},
+    {key:'edge', type:'seg', label:'Card edge', options:[['border','Border'],['shadow','Shadow'],['flat','Flat']]},
+    {key:'radius', type:'range', label:'Corner radius', min:0, max:24, step:1, fmt:v=>v+'px'},
+    {key:'hover', type:'seg', label:'Hover', options:[['lift','Lift'],['glow','Glow'],['none','None']]},
+    {key:'contain', type:'check', label:'Paint containment (today’s content-visibility)', hint:'On reproduces today’s clipping of tooltips at the card edge.'},
+  ]},
+  {group:'Data', items:[
+    {key:'data', type:'seg', label:'Jobs shown', options:[['real','My jobs'],['mix','Stress + mine'],['stress','Stress only']], hint:'Stress cards use the longest strings the boards send.'},
+    {key:'count', type:'range', label:'How many', min:1, max:120, step:1, fmt:v=>String(v)},
+    {key:'sort', type:'seg', label:'Order', options:[['match','Best match'],['newest','Newest'],['longest','Longest text']]},
+  ]},
+];
+const FIELDS = [['site','Source'],['industry','Industry'],['company','Company'],['date','Found date'],['location','Location'],['tags','Remote / Part-time'],['pay','Pay'],['match','Match'],['desc','Description'],['star','Favorite star']];
+const STRESS = [
+  {id:-1, title:'Senior Staff Machine Learning Research Engineer, Large-Scale Multimodal Foundation Models (Robotics & Embodied AI) — Contract-to-Hire', company:'The Board of Regents of the University of Wisconsin System — Wisconsin Institutes for Discovery', location:'Research Triangle Park, Durham–Chapel Hill, North Carolina, United States', compensation:'USD145,000 - USD210,000 yearly + equity + sign-on bonus', industry:'Science', site:'linkedin', job_type:'parttime, contract', is_remote:true, match:87, created_at:null, daysAgo:0,
+    description:'You will lead the design, training and evaluation of multimodal foundation models that ground language in perception and action. This includes building large-scale data pipelines for robot trajectories, video and proprioception; designing pre-training objectives; and running ablations on thousands of accelerators. You will partner with hardware, controls and product teams to bring models onto real platforms, mentor junior researchers, and publish at top venues. Required: PhD or equivalent experience, deep PyTorch/JAX expertise, distributed training, and a track record of shipped research.'},
+  {id:-2, title:'Supercalifragilisticexpialidocious_Systems_Integration_Specialist_II_(Night_Shift)', company:'Acme-Global-Holdings-International-Incorporated-Subsidiary-Number-Seventeen', location:'Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch, Wales, UK', compensation:'GBP38,000 - GBP52,500 yearly', industry:'Industrial', site:'glassdoor', job_type:'fulltime', is_remote:false, match:41, daysAgo:3,
+    description:'A_single_unbroken_token_that_tests_overflow_wrapping_in_descriptions_without_any_spaces_whatsoever_to_make_sure_nothing_widens_the_card. Then a normal sentence follows.'},
+  {id:-3, title:'Intern', company:'Ox', location:'Remote', compensation:'', industry:'', site:'indeed', job_type:'', is_remote:true, match:null, daysAgo:12, description:''},
+  {id:-4, title:'Clinical Data Coordinator (Part-Time, Hybrid)', company:'Mass General Brigham', location:'Boston, MA, US', compensation:'USD24 - USD31 hourly', industry:'Health', site:'zip_recruiter', job_type:'parttime', is_remote:false, match:22, daysAgo:1, favorite:true,
+    description:'Support research teams by abstracting and validating clinical data, maintaining REDCap databases, and preparing regulatory documentation for IRB submissions.'},
+];
+
+let S = load();
+let JOBS = [], FAVS = new Set(), LOAD_ERR = '';
+const local = {saved:new Set(), fav:new Set(), unfav:new Set(), open:new Set(), more:new Set()};
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IC = {
+  send:'<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+  check:'<polyline points="20 6 9 17 4 12"/>',
+  info:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+  block:'<circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>',
+  hide:'<path d="M17.94 17.94A10 10 0 0 1 12 20C5 20 1 12 1 12a18 18 0 0 1 5.06-5.94M9.9 4.24A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19M1 1l22 22"/>',
+  save:'<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  link:'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+  star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  pin:'<path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  pay:'<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  chev:'<polyline points="6 9 12 15 18 9"/>',
+};
+const svg = (k, s=15, w=2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" aria-hidden="true">${IC[k]}</svg>`;
+function load(){
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (_) {}
+  return Object.assign({}, DEFAULTS, saved, {show:Object.assign({}, DEFAULTS.show, saved.show || {})});
+}
+function persist(){ try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (_) {} }
+function get(path){ return path.split('.').reduce((o, k) => o && o[k], S); }
+function set(path, v){ const ks = path.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; persist(); render(); }
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), 2400); }
+function payLabel(raw){
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s || ['null','none','n/a','na','nan','not specified','unspecified'].includes(s.toLowerCase())) return NO_PAY;
+  if (/(^|[^a-z0-9])nan([^a-z0-9]|$)/i.test(s) || !/\d/.test(s)) return NO_PAY;
+  return s;
+}
+function plain(t){ return (t || '').replace(/\\([^\w\s])/g, '$1').replace(/[#*]/g, '').replace(/^- /gm, '').replace(/\s+/g, ' ').trim(); }
+const {fmtLocation, fmtPay} = window.MagCardFormat;
+function parseTs(iso){ if (!iso) return NaN; return Date.parse(iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z'); }
+function mapJob(j){
+  const a = j.analysis || null;
+  const t = parseTs(j.created_at);
+  return {
+    id:j.id, title:j.title || '', company:j.company || '', location:j.location || '',
+    pay:payLabel(j.compensation), industry:(j.industry || '').trim(), site:SITE_LABEL[String(j.site || '').toLowerCase()] || j.site || '',
+    link:j.link || '', desc:plain(j.description), jobType:j.job_type || '', remote:j.is_remote === true,
+    match:j.match !== undefined ? j.match : (a && typeof a.rag_score === 'number' ? Math.round(a.rag_score * 100) : null),
+    ts:isNaN(t) ? Date.now() - (j.daysAgo || 0) * 864e5 : t, saved:!!j.saved, stress:j.id < 0, favorite:!!j.favorite,
+  };
+}
+const matchColor = m => m == null ? 'var(--muted)' : (m >= 66 ? 'var(--ok)' : (m >= 40 ? 'var(--accent-text)' : 'var(--danger)'));
+function dateLabel(ts){
+  const d = new Date(ts);
+  if (S.dateFmt === 'iso') return d.toISOString().slice(0, 10);
+  if (S.dateFmt === 'short') return d.toLocaleDateString(undefined, {month:'short', day:'numeric'});
+  const days = Math.max(0, Math.floor((Date.now() - ts) / 864e5));
+  return days === 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? days + 'd ago' : Math.floor(days / 7) + 'w ago';
+}
+function workTags(j){
+  return [(j.remote && !/remote/i.test(j.location)) ? 'Remote' : '', /(^|, )parttime(,|$)/.test(j.jobType) ? 'Part-time' : ''].filter(Boolean);
+}
+const isFav = j => local.fav.has(j.id) || (!local.unfav.has(j.id) && (j.favorite || FAVS.has(j.company.toLowerCase())));
+const isSaved = j => local.saved.has(j.id) ? !j.saved : j.saved;
+
+/* ---------- card partials ---------- */
+function siteBadge(j){ return S.show.site && j.site ? `<span class="site" style="background:${SITE_COLORS[j.site] || '#667'}">${esc(j.site)}</span>` : ''; }
+function industryPill(j){
+  if (!S.show.industry || !j.industry) return '';
+  const c0 = INDUSTRY_COLORS[j.industry] || INDUSTRY_COLORS.Other;
+  const c = S.theme === 'arctic' ? `color-mix(in srgb,${c0} 58%,#132433)` : c0;
+  return `<span class="ind" style="--ic:${c};--ic0:${c0}"><i></i>${esc(j.industry)}</span>`;
+}
+function starBtn(j){
+  if (!S.show.star) return '';
+  const on = isFav(j);
+  return `<button class="star${on ? ' on' : ''}" data-act="star" data-id="${j.id}" data-tip="${on ? 'Unstar company' : 'Star company'}" aria-label="${on ? 'Unstar' : 'Star'} ${esc(j.company)}" aria-pressed="${on}">${svg('star', 16)}</button>`;
+}
+function matchEl(j, mode, size){
+  mode = mode || S.match;
+  if (!S.show.match || mode === 'none') return '';
+  const m = j.match, mc = matchColor(m);
+  if (mode === 'badge') return `<span class="match-badge" style="--mc:${mc}">${m == null ? 'Unscored' : m + '% match'}</span>`;
+  if (mode === 'bar') return `<div class="mbar" style="--mc:${mc};--pct:${m || 0}%"><span><i></i></span>${m == null ? 'Unscored' : m + '% match'}</div>`;
+  const lg = size === 'lg', d = lg ? 64 : 40, sw = lg ? 6 : 4, r = (d - sw) / 2, C = 2 * Math.PI * r;
+  return `<span class="ring${lg ? ' lg' : ''}" style="--mc:${mc}" role="img" aria-label="${m == null ? 'Not scored' : m + '% match'}"><svg width="${d}" height="${d}"><circle cx="${d/2}" cy="${d/2}" r="${r}" fill="none" stroke="var(--border)" stroke-width="${sw}"/>${m == null ? '' : `<circle cx="${d/2}" cy="${d/2}" r="${r}" fill="none" stroke="${mc}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${(C * m / 100).toFixed(1)} ${C.toFixed(1)}"/>`}</svg><b>${m == null ? '–' : m}</b>${lg ? '<small>MATCH</small>' : ''}</span>`;
+}
+function companyLine(j){
+  const parts = [];
+  if (S.show.company) parts.push(`<span>${esc(j.company)}</span>`);
+  if (S.show.date) parts.push(`<span class="date">${esc(dateLabel(j.ts))}</span>`);
+  return parts.length ? `<div class="co">${parts.join('')}</div>` : '';
+}
+function meta(j, mode, opts){
+  mode = mode || S.meta; opts = opts || {};
+  const tags = S.show.tags ? workTags(j) : [];
+  const loc = S.show.location && j.location, pay = S.show.pay && !opts.noPay;
+  const none = j.pay === NO_PAY;
+  const where = fmtLocation(j.location, S.locFmt), pp = fmtPay(j.pay, S.payFmt);
+  const locTip = where !== j.location ? ` data-tip="${esc(j.location)}"` : '';
+  const payTip = pp.text !== j.pay ? ` data-tip="${esc(j.pay)}"` : '';
+  const payTxt = esc(pp.text) + (pp.extra ? '<span class="plus" aria-label="plus extras">+</span>' : '');
+  if (mode === 'table'){
+    const rows = [];
+    if (loc) rows.push(`<dt>Where</dt><dd${locTip}>${esc(where)}</dd>`);
+    if (tags.length) rows.push(`<dt>Type</dt><dd>${esc(tags.join(' · '))}</dd>`);
+    if (pay) rows.push(`<dt>Pay</dt><dd class="${none ? 'none' : 'pay'}"${payTip}>${payTxt}</dd>`);
+    return rows.length ? `<dl class="kv">${rows.join('')}</dl>` : '';
+  }
+  if (mode === 'inline'){
+    const bits = [];
+    if (loc) bits.push(`<span${locTip}>${esc(where)}</span>`);
+    tags.forEach(t => bits.push(`<span class="tag">${esc(t)}</span>`));
+    if (pay) bits.push(`<span class="${none ? '' : 'pay'}"${payTip}>${payTxt}</span>`);
+    return bits.length ? `<div class="meta-inline">${bits.join(' · ')}</div>` : '';
+  }
+  const chips = [];
+  if (loc) chips.push(`<span class="chip"${locTip}>${svg('pin', 12)}<span>${esc(where)}</span></span>`);
+  tags.forEach(t => chips.push(`<span class="chip tag">${esc(t)}</span>`));
+  if (pay) chips.push(`<span class="chip pay${none ? ' none' : ''}"${payTip}>${svg('pay', 12)}<span>${payTxt}</span></span>`);
+  return chips.length ? `<div class="meta-chips">${chips.join('')}</div>` : '';
+}
+// Expanded details show the strings exactly as the board listed them.
+function listed(j){ const keep = [S.locFmt, S.payFmt]; S.locFmt = S.payFmt = 'full'; const h = meta(j, 'table'); [S.locFmt, S.payFmt] = keep; return h; }
+function descBlock(j, forceAll){
+  if (!S.show.desc || (!forceAll && !S.descLines) || !j.desc) return '';
+  const all = forceAll || S.descLines >= 99 || local.more.has(j.id);
+  const toggle = S.descExpand && !forceAll && S.descLines < 99;
+  return `<p class="desc${all ? '' : ' clamp-d'}">${esc(j.desc)}</p>` +
+    (toggle ? `<button class="more" data-act="more" data-id="${j.id}" aria-expanded="${all}">${all ? 'Show less' : 'Show more'}</button>` : '');
+}
+function secondaryList(j){
+  const saved = isSaved(j);
+  return [
+    {act:'details', icon:'info', label:'Details'},
+    {act:'save', icon:'save', label:saved ? 'Saved' : 'Save', on:saved},
+    {act:'hide', icon:'hide', label:'Hide'},
+    {act:'block', icon:'block', label:'Block company', short:'Block', danger:true},
+    {act:'link', icon:'link', label:'Open posting', short:'Posting'},
+  ];
+}
+function primary(j, mode){
+  mode = mode || S.primary;
+  if (mode === 'none' || S.actions === 'grid') return '';
+  const gen = `<button class="btn go" data-act="generate" data-id="${j.id}">${svg('send', 13, 2.2)}Generate</button>`;
+  if (mode === 'compact') return `<div class="prim">${gen}<button class="btn-ic solo" data-act="applied" data-id="${j.id}" data-tip="Mark as applied" aria-label="Mark as applied">${svg('check', 15, 2.6)}</button></div>`;
+  return `<div class="prim">${gen}<button class="btn ghost" data-act="applied" data-id="${j.id}">${svg('check', 13, 2.6)}Applied</button></div>`;
+}
+function secondary(j, mode){
+  mode = mode || S.actions;
+  const list = secondaryList(j);
+  if (mode === 'menu'){
+    const pid = 'm' + String(j.id).replace('-', 'n') + '_' + (secondary._n = (secondary._n || 0) + 1);
+    const items = list.map((a, i) => (i === 3 ? '<hr>' : '') + `<button class="${a.danger ? 'danger' : ''}" data-act="${a.act}" data-id="${j.id}">${svg(a.icon, 15)}${esc(a.label)}</button>`).join('');
+    return `<button class="btn-ic solo" popovertarget="${pid}" data-tip="More actions" aria-label="More actions for ${esc(j.title)}">${svg('more', 17)}</button><div class="menu" popover id="${pid}" role="menu">${items}</div>`;
+  }
+  if (mode === 'grid'){
+    // Generate is gone; Applied joins the grid as its one filled button (bottom-right).
+    const all = list.concat({act:'applied', icon:'check', label:'Applied', go:true});
+    return `<div class="sec-grid${S.gridStyle === 'tile' ? ' tiles' : ''}">${all.map(a => `<button class="btn-sec${a.on ? ' on' : ''}${a.danger ? ' danger' : ''}${a.go ? ' go' : ''}" data-act="${a.act}" data-id="${j.id}"${a.short ? ` data-tip="${esc(a.label)}"` : ''}${a.act === 'applied' ? ' aria-label="Mark as applied"' : ''}${a.act === 'save' ? ` aria-pressed="${!!a.on}"` : ''}>${svg(a.icon, 14, a.act === 'applied' ? 2.6 : 2)}<span class="lf">${esc(a.label)}</span>${a.short ? `<span class="ls" aria-hidden="true">${esc(a.short)}</span>` : ''}</button>`).join('')}</div>`;
+  }
+  if (mode === 'labels'){
+    return `<div class="sec">${list.map(a => `<button class="btn-sec${a.on ? ' on' : ''}${a.danger ? ' danger' : ''}" data-act="${a.act}" data-id="${j.id}"${a.act === 'save' ? ` aria-pressed="${!!a.on}"` : ''}>${svg(a.icon, 13)}${esc(a.label)}</button>`).join('')}</div>`;
+  }
+  return `<div class="sec${mode === 'hover' ? ' sec-hover' : ''}">${list.map(a => `<button class="btn-ic${a.on ? ' on' : ''}${a.danger ? ' danger' : ''}" data-act="${a.act}" data-id="${j.id}" data-tip="${esc(a.label)}" aria-label="${esc(a.label)}"${a.act === 'save' ? ` aria-pressed="${!!a.on}"` : ''}>${svg(a.icon, 15)}</button>`).join('')}</div>`;
+}
+// Footer: primary buttons then the secondary set; a ⋯ menu sits on the primary row's end.
+function footActions(j, secondFirst){
+  if (S.actions === 'menu') return `<div class="foot"><div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0">${primary(j)}</div>${secondary(j)}</div></div>`;
+  return `<div class="foot">${secondFirst ? secondary(j) + primary(j) : primary(j) + secondary(j)}</div>`;
+}
+const titleEl = j => `<h3 class="title${S.titleLines ? ' clamp-t' : ''}">${esc(j.title)}</h3>`;
+function cardClass(j, v){ return `card v-${v}${isFav(j) ? ' fav' : ''}${S.contain || v === 'current' ? ' contain' : ''}${local.open.has(j.id) ? ' open' : ''}`; }
+
+/* ---------- variants ---------- */
+const RENDER = {
+  current(j){
+    const tags = workTags(j).join(' · '), none = j.pay === NO_PAY;
+    const icon = (act, ic, tip, cls) => `<button class="btn-ic${cls || ''}" data-act="${act}" data-id="${j.id}" data-tip="${tip}" aria-label="${tip}">${svg(ic, 15)}</button>`;
+    return `<article class="${cardClass(j, 'current')}">
+      <div class="row" style="flex-wrap:nowrap">${j.site ? `<span class="site" style="background:${SITE_COLORS[j.site] || '#667'}">${esc(j.site)}</span>` : ''}${j.industry ? `<span style="margin-left:auto">${industryPill(Object.assign({}, j))}</span>` : ''}</div>
+      <h3 class="title">${esc(j.title)}</h3>
+      <div class="r3"><div class="who"><span class="ell">${esc(j.company)}</span><span class="date" style="flex:0 0 auto;font:400 11px/1.3 var(--font-mono)">(${esc(new Date(j.ts).toISOString().slice(0, 10))})</span></div>
+        ${j.match != null ? `<div class="row" style="flex:0 0 auto;flex-wrap:nowrap;gap:6px"><span class="match-badge" style="--mc:${matchColor(j.match)}">${j.match}% match</span><button class="qm" data-act="details" data-id="${j.id}" title="Match breakdown">?</button></div>` : ''}</div>
+      <div class="r4"><span class="chip">${svg('pin', 12)}<span class="ell">${esc(j.location)}</span>${tags ? `<span style="flex:0 0 auto;color:var(--accent-text);font-weight:600">· ${esc(tags)}</span>` : ''}</span><span class="chip pay${none ? ' none' : ''}">${esc(j.pay)}</span></div>
+      <p class="desc">${esc(j.desc)}</p>
+      <div class="prim"><button class="btn go" data-act="generate" data-id="${j.id}">${svg('send', 13, 2.2)}Generate</button><button class="btn ghost" data-act="applied" data-id="${j.id}" title="Mark as applied (no docs)">${svg('check', 13, 2.6)}Applied</button></div>
+      <div class="sec">${icon('details', 'info', 'View job details')}${icon('block', 'block', 'Block this company', ' danger')}${icon('hide', 'hide', 'Hide this job')}${icon('save', 'save', isSaved(j) ? 'Remove from Saved' : 'Save', isSaved(j) ? ' on' : '')}${icon('link', 'link', 'Open original posting')}</div>
+    </article>`;
+  },
+  stacked(j){
+    const m = S.match === 'bar' ? '' : matchEl(j);
+    return `<article class="${cardClass(j, 'stacked')}">
+      <div class="row">${siteBadge(j)}${industryPill(j)}<span class="sp"></span>${m}${starBtn(j)}</div>
+      ${S.match === 'bar' ? matchEl(j) : ''}
+      ${titleEl(j)}${companyLine(j)}${meta(j)}${descBlock(j)}
+      ${footActions(j)}
+    </article>`;
+  },
+  banded(j){
+    const m = S.match === 'bar' ? '' : matchEl(j, S.match === 'ring' ? 'badge' : S.match);
+    const c0 = INDUSTRY_COLORS[j.industry] || '';
+    return `<article class="${cardClass(j, 'banded')}" style="${c0 && S.show.industry ? `--ic0:${c0}` : ''}">
+      <div class="band">${siteBadge(j)}${industryPill(j)}<span class="sp"></span>${m}${starBtn(j)}</div>
+      <div class="bodywrap"><div class="body">${S.match === 'bar' ? matchEl(j) : ''}${titleEl(j)}${companyLine(j)}${meta(j)}${descBlock(j)}</div></div>
+      ${footActions(j, true)}
+    </article>`;
+  },
+  split(j){
+    const none = j.pay === NO_PAY;
+    return `<article class="${cardClass(j, 'split')}"><div class="si">
+      <div class="rail">${matchEl(j, S.match === 'bar' ? 'ring' : S.match, 'lg')}${S.show.pay ? `<div class="pay${none ? ' none' : ''}">${esc(fmtPay(j.pay, S.payFmt).text)}</div>` : ''}${siteBadge(j)}</div>
+      <div class="main"><div class="row">${industryPill(j)}<span class="sp"></span>${starBtn(j)}</div>${titleEl(j)}${companyLine(j)}${meta(j, null, {noPay:true})}${descBlock(j)}</div>
+      ${footActions(j)}
+    </div></article>`;
+  },
+  list(j){
+    const open = local.open.has(j.id);
+    return `<article class="${cardClass(j, 'list')}"><div class="li">
+      <div class="lscore">${matchEl(j, S.match === 'bar' ? 'ring' : S.match)}</div>
+      <div class="lmain"><div class="row" style="gap:6px">${siteBadge(j)}${industryPill(j)}${starBtn(j)}</div>${titleEl(j)}${companyLine(j)}${meta(j, S.meta === 'table' ? 'inline' : S.meta)}</div>
+      <div class="lacts">${primary(j)}${secondary(j)}<button class="btn-ic solo expand" data-act="expand" data-id="${j.id}" aria-expanded="${open}" data-tip="${open ? 'Collapse' : 'Expand'}" aria-label="${open ? 'Collapse' : 'Expand'} details">${svg('chev', 16)}</button></div>
+      <div class="ldetail">${listed(j)}${descBlock(j, true)}</div>
+    </div></article>`;
+  },
+  minimal(j){
+    const open = local.open.has(j.id);
+    return `<article class="${cardClass(j, 'minimal')}">
+      <div class="mhead"><div style="display:flex;flex-direction:column;gap:6px;min-width:0">${titleEl(j)}${companyLine(j)}</div><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${matchEl(j)}${starBtn(j)}</div></div>
+      <div class="row" style="gap:6px">${siteBadge(j)}${industryPill(j)}${meta(j, 'inline')}</div>
+      <div class="drawer">${listed(j)}${descBlock(j, true)}</div>
+      <div class="foot">${primary(j)}<button class="btn-sec expand" style="flex:0 0 auto;min-height:38px" data-act="expand" data-id="${j.id}" aria-expanded="${open}">${svg('chev', 14)}${open ? 'Less' : 'Details'}</button>${S.actions === 'menu' ? secondary(j) : `<div style="flex-basis:100%">${secondary(j)}</div>`}</div>
+    </article>`;
+  },
+};
+
+/* ---------- page render ---------- */
+function visibleJobs(){
+  const stress = STRESS.map(mapJob);
+  let list = S.data === 'stress' ? stress : S.data === 'mix' ? stress.concat(JOBS) : JOBS.slice();
+  if (S.sort === 'match') list.sort((a, b) => (b.match == null ? -1 : b.match) - (a.match == null ? -1 : a.match));
+  else if (S.sort === 'newest') list.sort((a, b) => b.ts - a.ts);
+  else list.sort((a, b) => (b.title.length + b.company.length + b.location.length) - (a.title.length + a.company.length + a.location.length));
+  if (S.data === 'mix' && S.sort !== 'longest') list = stress.concat(list.filter(j => !j.stress));
+  return list.slice(0, S.count);
+}
+function gridHtml(variant, jobs){
+  const cls = ['grid', variant === 'list' ? 'is-list' : '', S.equal ? '' : 'top-align'].join(' ');
+  return `<div class="${cls}">${jobs.map(j => RENDER[variant](j)).join('')}</div>`;
+}
+function render(){
+  applySettings();
+  renderPanel();
+  const stage = $('#stage');
+  const jobs = visibleJobs();
+  if (!jobs.length){ stage.innerHTML = `<div class="msg">${LOAD_ERR ? esc(LOAD_ERR) + ' — switch “Jobs shown” to Stress only to keep designing.' : 'No jobs in this workspace yet — switch “Jobs shown” to Stress only.'}</div>`; return; }
+  secondary._n = 0;
+  if (S.compare){
+    const few = jobs.slice(0, Math.min(S.count, 3));
+    stage.innerHTML = `<div class="stage-head"><h2>Every style</h2><p>The first ${few.length} job${few.length === 1 ? '' : 's'} in each layout. Click a style name to focus it.</p></div>` +
+      VARIANTS.map(v => `<h3 class="cmp-title"><button class="more" style="font:inherit;color:inherit;margin:0" data-act="pick" data-variant="${v[0]}">${esc(v[1])}</button><small>${esc(v[2])}</small></h3>${gridHtml(v[0], few)}`).join('');
+  } else {
+    const v = VARIANTS.find(x => x[0] === S.variant) || VARIANTS[1];
+    stage.innerHTML = `<div class="stage-head"><h2>${esc(v[1])}</h2><p>${esc(v[2])} · ${jobs.length} card${jobs.length === 1 ? '' : 's'}${LOAD_ERR ? ' · ' + esc(LOAD_ERR) : ''}</p></div>` + gridHtml(v[0], jobs);
+  }
+  requestAnimationFrame(hideNeedlessMore);
+}
+function hideNeedlessMore(){
+  document.querySelectorAll('.desc.clamp-d').forEach(p => {
+    const btn = p.nextElementSibling;
+    if (btn && btn.classList.contains('more') && p.clientHeight > 0) btn.hidden = p.scrollHeight <= p.clientHeight + 1;
+  });
+}
+function applySettings(){
+  const r = document.documentElement.style, b = document.body;
+  const dens = {compact:[12, 7], comfortable:[18, 10], spacious:[24, 14]}[S.density] || [18, 10];
+  b.dataset.theme = S.theme;
+  $('#stage').classList.toggle('framed', S.frame < 1600);
+  r.setProperty('--pad', dens[0] + 'px'); r.setProperty('--gap', dens[1] + 'px');
+  r.setProperty('--min-col', S.minCol + 'px'); r.setProperty('--frame', S.frame >= 1600 ? 'none' : S.frame + 'px');
+  r.setProperty('--radius', S.radius + 'px'); r.setProperty('--title-lines', S.titleLines || 99); r.setProperty('--desc-lines', S.descLines || 0);
+  b.className = [`edge-${S.edge}`, S.hover === 'none' ? '' : `hover-${S.hover}`, S.tipEngine === 'css' ? 'tips-css' : '', b.classList.contains('panel-open') ? 'panel-open' : ''].join(' ');
+}
+
+/* ---------- controls ---------- */
+function renderPanel(){
+  const panel = $('#panel');
+  const keepScroll = panel.scrollTop;
+  const focusKey = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.focus : null;
+  let h = `<div class="grp"><h2>Starting points</h2><div class="presets">${Object.keys(PRESETS).map(p => `<button data-preset="${esc(p)}">${esc(p)}</button>`).join('')}</div></div>`;
+  CONTROLS.forEach(g => {
+    h += `<div class="grp"><h2>${g.group}</h2>`;
+    g.items.forEach(c => {
+      if (c.type === 'fields'){
+        h += `<div class="fields">${FIELDS.map(([k, l]) => `<label class="chk"><input type="checkbox" data-key="show.${k}" data-focus="show.${k}" ${S.show[k] ? 'checked' : ''}>${l}</label>`).join('')}</div>`;
+        return;
+      }
+      const v = get(c.key);
+      if (c.type === 'seg') h += `<div class="ctl"><div class="lbl" id="l-${c.key}">${c.label}</div><div class="seg" role="group" aria-labelledby="l-${c.key}">${c.options.map(([ov, ol]) => `<button data-key="${c.key}" data-val="${esc(JSON.stringify(ov))}" data-focus="${c.key}:${esc(String(ov))}" aria-pressed="${v === ov}">${esc(ol)}</button>`).join('')}</div>`;
+      if (c.type === 'check') h += `<div class="ctl"><label class="chk"><input type="checkbox" data-key="${c.key}" data-focus="${c.key}" ${v ? 'checked' : ''}>${c.label}</label>`;
+      if (c.type === 'range') h += `<div class="ctl"><label class="lbl" for="r-${c.key}">${c.label}<output>${c.fmt(v)}</output></label><input type="range" id="r-${c.key}" data-key="${c.key}" data-focus="${c.key}" min="${c.min}" max="${c.max}" step="${c.step}" value="${v}">`;
+      h += (c.hint ? `<div class="hint">${c.hint}</div>` : '') + '</div>';
+    });
+    h += '</div>';
+  });
+  h += `<div class="grp" style="border-bottom:none"><h2>Notes for Claude</h2><textarea class="notes" id="notes" placeholder="e.g. Header band, but with labeled actions and the ring from Score rail…">${esc(S.notes)}</textarea><div class="hint">Included when you export.</div></div>`;
+  panel.innerHTML = h;
+  panel.scrollTop = keepScroll;
+  if (focusKey){ const el = panel.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`); if (el) el.focus({preventScroll:true}); }
+}
+$('#panel').addEventListener('click', e => {
+  const p = e.target.closest('[data-preset]');
+  if (p){ const keep = {theme:S.theme, data:S.data, count:S.count, sort:S.sort, notes:S.notes, show:S.show}; S = Object.assign({}, DEFAULTS, keep, PRESETS[p.dataset.preset]); persist(); render(); toast(`Loaded “${p.dataset.preset}”`); return; }
+  const b = e.target.closest('button[data-key]');
+  if (b) set(b.dataset.key, JSON.parse(b.dataset.val));
+});
+$('#panel').addEventListener('change', e => { const i = e.target; if (i.type === 'checkbox' && i.dataset.key) set(i.dataset.key, i.checked); });
+$('#panel').addEventListener('input', e => {
+  const i = e.target;
+  if (i.id === 'notes'){ S.notes = i.value; persist(); return; }
+  if (i.type !== 'range') return;
+  const c = CONTROLS.flatMap(g => g.items).find(x => x.key === i.dataset.key);
+  S[c.key] = +i.value; persist();
+  i.previousElementSibling.querySelector('output').textContent = c.fmt(+i.value);
+  applySettings();
+  if (c.key === 'count') renderStageOnly();
+});
+function renderStageOnly(){ const top = $('#panel').scrollTop; render(); $('#panel').scrollTop = top; }
+
+/* ---------- card actions (inert, except opening the posting) ---------- */
+const LABELS = {generate:'Generate would open the Apply flow', applied:'Applied would move this job to the tracker', details:'Details would open the side panel', hide:'Hide would hide this job', block:'Block would hide every job from this company'};
+$('#stage').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act, id = +b.dataset.id;
+  const all = STRESS.map(mapJob).concat(JOBS), j = all.find(x => x.id === id);
+  const pop = b.closest('[popover]'); if (pop) pop.hidePopover();
+  if (act === 'pick'){ S.variant = b.dataset.variant; S.compare = false; persist(); render(); window.scrollTo({top:0}); return; }
+  if (act === 'more'){ local.more.has(id) ? local.more.delete(id) : local.more.add(id); render(); return; }
+  if (act === 'expand'){ local.open.has(id) ? local.open.delete(id) : local.open.add(id); render(); return; }
+  if (act === 'save'){ local.saved.has(id) ? local.saved.delete(id) : local.saved.add(id); render(); toast((isSaved(j) ? 'Saved' : 'Unsaved') + ' (lab only — nothing written)'); return; }
+  if (act === 'star'){ const on = isFav(j); if (on){ local.fav.delete(id); local.unfav.add(id); } else { local.unfav.delete(id); local.fav.add(id); } render(); return; }
+  if (act === 'link'){ if (j && j.link) window.open(j.link, '_blank', 'noopener'); else toast('This sample has no posting link'); return; }
+  toast(`${LABELS[act] || act} — inert in the lab`);
+});
+
+/* ---------- floating tooltip + popover placement ---------- */
+const tip = $('#tip');
+function showTip(el){
+  if (S.tipEngine !== 'floating' || !el.dataset.tip) return;
+  tip.textContent = el.dataset.tip;
+  const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  const x = Math.max(8, Math.min(window.innerWidth - tw - 8, r.left + r.width / 2 - tw / 2));
+  let y = r.top - th - 8; if (y < 8) y = r.bottom + 8;
+  tip.style.transform = `translate(${x}px,${y}px)`; tip.classList.add('on');
+}
+const hideTip = () => tip.classList.remove('on');
+const fineHover = window.matchMedia('(hover:hover) and (pointer:fine)');
+document.addEventListener('pointerover', e => { const el = e.target.closest('[data-tip]'); if (el && fineHover.matches) showTip(el); });
+document.addEventListener('pointerout', e => { if (e.target.closest('[data-tip]')) hideTip(); });
+document.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); if (el && el.matches(':focus-visible')) showTip(el); });
+document.addEventListener('focusout', hideTip);
+window.addEventListener('scroll', hideTip, true);
+document.addEventListener('toggle', e => {
+  const p = e.target;
+  if (!p.matches || !p.matches('[popover]') || e.newState !== 'open') return;
+  hideTip();
+  const btn = document.querySelector(`[popovertarget="${p.id}"]`); if (!btn) return;
+  const r = btn.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
+  p.style.left = Math.max(8, Math.min(window.innerWidth - pw - 8, r.right - pw)) + 'px';
+  p.style.top = (r.bottom + 6 + ph > window.innerHeight - 8 ? Math.max(8, r.top - ph - 6) : r.bottom + 6) + 'px';
+  const first = p.querySelector('button'); if (first) first.focus();
+}, true);
+
+/* ---------- header buttons ---------- */
+$('#resetBtn').addEventListener('click', () => { const notes = S.notes; S = Object.assign({}, DEFAULTS, {show:Object.assign({}, DEFAULTS.show), notes}); persist(); render(); toast('Back to the defaults (notes kept)'); });
+$('#panelToggle').addEventListener('click', e => { const on = document.body.classList.toggle('panel-open'); e.currentTarget.setAttribute('aria-expanded', on); });
+function exportText(){
+  const v = VARIANTS.find(x => x[0] === S.variant);
+  const out = Object.assign({}, S); delete out.compare; delete out.data; delete out.count; delete out.sort;
+  const hidden = FIELDS.filter(([k]) => !S.show[k]).map(([, l]) => l);
+  return `Job card pick from /labs/sample\nStyle: ${v ? v[1] : S.variant}${hidden.length ? '\nHidden fields: ' + hidden.join(', ') : ''}${S.notes ? '\nNotes: ' + S.notes : ''}\n\n` + JSON.stringify(out, null, 2);
+}
+$('#exportBtn').addEventListener('click', () => { $('#expText').value = exportText(); $('#exportDlg').showModal(); });
+$('#expClose').addEventListener('click', () => $('#exportDlg').close());
+$('#expCopy').addEventListener('click', () => {
+  const t = $('#expText');
+  (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => toast('Copied — paste it to Claude'), () => { t.select(); document.execCommand('copy'); toast('Copied'); });
+});
+
+/* ---------- data (read-only GETs) ---------- */
+render();
+Promise.all([
+  fetch('/api/jobs?with_analysis=1').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+  fetch('/api/profile').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+]).then(([jobs, prof]) => {
+  const p = (prof && prof.profile) || prof || {};
+  FAVS = new Set((p.favorite_companies || []).map(c => String(c).toLowerCase()));
+  JOBS = (Array.isArray(jobs) ? jobs : (jobs.jobs || [])).filter(j => !j.ignore).map(mapJob);
+  render();
+}).catch(err => { LOAD_ERR = 'Couldn’t load your jobs (' + err.message + ')'; render(); });
+})();
+</script>
+</body>
+</html>

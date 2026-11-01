@@ -64,15 +64,27 @@ star) › default (`--border`). Saved stays on `--accent2` and is shown on the S
 edge, so the favorite outline never competes with it. The detail-header star is filled when on and
 outlined when off, so the state does not rest on color alone.
 
-**Job-card row rhythm.** The card reads as five information rows before its two action rows:
-source ‖ industry · title · company + `(YYYY-MM-DD)` ‖ match % · location ‖ compensation ·
-description. Each paired row is a flex row where the left item takes the remaining width
-(`flex:1;min-width:0`, ellipsized) and the right item is intrinsic (`flex:0 0 auto`), so long
-titles, company names, and locations truncate instead of pushing their counterpart off the
-card. Text is clamped, never allowed to reflow the grid: the title at **2 lines** and the
-description at **4** (`-webkit-line-clamp`). A job with no usable pay shows **"Not Specified"**
-in `--muted` rather than the pay-green `--c-offer-text`, so an absent salary never reads as a
-value.
+**Job-card layout (Header band).** Chosen by the user in the Job Card Lab
+(`docs/plans/job-card-lab.md`). A flat card (`--surface`, no border unless ignored or a favorite)
+in three parts:
+
+- **Band** — source ‖ industry … match % + "?" · star, on an 11% tint of the industry color
+  (`--border` when there is none), separated by a 1px rule.
+- **Body** — title, company + relative date, a wrapping chip row, and the description.
+  **Nothing is truncated**: the title is never clamped and every row wraps with
+  `overflow-wrap:anywhere`. Only the description clamps (2 lines), and **Show more** expands it in
+  place.
+- **Chips** keep one short form of each value. Location is **"City, ST"** (US country dropped,
+  state names abbreviated, metro/county parts dropped; non-US keeps its country; anything starting
+  "Remote" reads "Remote"). Pay is **one symbol, thousands as `k`, one period** — `$145k–210k/yr`,
+  `$21–29/hr` — and the first figure wins when a listing gives several. Bonus / equity / OTE text
+  becomes a trailing `+`. The listed string is always the chip's hover tip, and the detail panel
+  shows it unchanged. A job with no usable pay shows **"Not Specified"** in `--muted` rather than
+  pay-green `--c-offer-text`, so an absent salary never reads as a value.
+- **Actions** — a 3×2 grid of labeled buttons: Details · Save · Hide / Block company · Open
+  posting · **Applied**. Applied is the only filled (`--accent`) button; Save keeps `--accent2`
+  and Hide `--danger` for their on states. Below a 400px card the two long labels shorten to
+  "Block" / "Posting", with the full label as tip and `aria-label`.
 
 ## Typography
 
@@ -222,8 +234,10 @@ Everything else is quiet: hover tints, 2px lifts, 140ms exits.
     `var(--surface2)`/`var(--border2)`.
   - **Icon-only square buttons** (panel close, ignore, remove): `background:var(--surface2)` +
     a slight `scale(1.06)` press on active.
-  - **Cards** (New Jobs grid article, Tracker kanban job card): `translateY(calc(-1 * var(--lift-sm)))`
-    + `box-shadow:var(--shadow)` on hover — the same treatment on both card types.
+  - **Cards**: the New Jobs / Saved card **glows** on hover (a 2px 45%-accent ring +
+    `var(--shadow)`, no movement), so it never becomes a transformed stacking context that could
+    paint over a neighbour's tooltip. The Tracker kanban card keeps the
+    `translateY(calc(-1 * var(--lift-sm)))` + `box-shadow:var(--shadow)` lift.
   - **Pills/tabs/toggle rows** (nav tabs, Options tabs, site/job-type pills, toggle rows, mobile
     nav): background/border tint on hover, no movement — the selected state already carries the
     color change.
@@ -233,11 +247,14 @@ Everything else is quiet: hover tints, 2px lifts, 140ms exits.
     + a soft `box-shadow` ring on focus.
   - **Clickable rows** (job-detail timeline steps): background tint (`var(--bg)`) on hover, no
     movement.
-- **Hover tool-descriptor** (job-card icon action row): a custom tooltip via a pure-CSS
+- **Hover tool-descriptor** (job-card star, shortened grid labels, location / pay chips): a custom tooltip via a pure-CSS
   `[data-tip]` rule in the `<head>` `<style>` block — `::after` renders `attr(data-tip)` as a
   small `var(--text)`-on-`var(--card)` bubble above the control on `:hover`/`:focus-visible`, with
   a matching `::before` caret. Both are `pointer-events:none` so they never intercept the click
   (the button stays fully selectable); each button also carries an `aria-label` for screen readers.
+  An empty `data-tip` renders nothing; `data-tip-align="start"|"end"` anchors the bubble to that
+  edge for controls near a card edge; chip tips wrap inside a 280px cap. The job card sets no
+  `content-visibility` — its paint containment clipped these bubbles at the card edge.
 - Radius follows the `--radius`/`--r-sm` tokens (now identical across themes); standardizing
   further shared spacing tokens is a follow-up.
 
@@ -260,15 +277,14 @@ Every view must design: **loading, empty, partial-data, error, success,** and **
 - Bottom tab nav (built inline by `mkMobTab` in `index.html`) on small screens; top tabs + sidebar
   on desktop.
 - **Container queries, not viewport queries, for components.** The job card sets
-  `container-type:inline-size`, so it reshapes for the column it lands in (its action row stacks
-  under 320px, its icon row wraps under 260px) rather than guessing from the window. Viewport
+  `container-type:inline-size`, so it reshapes for the column it lands in (its grid's long labels
+  shorten under 400px, and the grid drops to two columns under 250px) rather than guessing from the window. Viewport
   media queries are reserved for page-level layout: the `data-desk`/`data-mob` chrome swap at
   880px and the Application-Mode pane switch at 920px.
 - Fluid over stepped: grid tracks are `minmax(min(330px,100%),1fr)` (a bare 330px track overflows
   below ~362px), headings use the `clamp()` type tokens, and full-height sections use `dvh`.
 - Reading text (card title and description) holds a 14px floor on phones. The mono badges, chips,
-  and dates keep their designed size — growing them would break the card's row rhythm pinned
-  above; that is a deliberate deviation from §1.6 of `docs/frontend-polish-spec.md`.
+  and dates keep their designed size — growing them would crowd the card's chip row; that is a deliberate deviation from §1.6 of `docs/frontend-polish-spec.md`.
 - Touch controls reach 44×44px through a `@media (pointer:coarse)` floor rather than by inflating
   the desktop density.
 - Single-column card flow on mobile; multi-column grid / kanban on wider viewports.
@@ -277,8 +293,8 @@ Every view must design: **loading, empty, partial-data, error, success,** and **
   switcher is capped at 128px (name truncated with an ellipsis), so logo + switcher + Find Jobs
   fit a 375px header without horizontal scroll. Its popover is anchored under the header at
   `min(380px, 100vw - 32px)`.
-- Board signals (**Remote**, **Part-time**) ride inside the card's existing location chip in the
-  accent text color instead of adding a row, so the pinned row rhythm is unchanged.
+- Board signals (**Remote**, **Part-time**) are their own chips in the accent text color, in the
+  same wrapping row as location and pay.
 - Tap targets ≥ 44×44px; the job-detail slide-over and modals must not trap focus or hide the active input behind the mobile keyboard.
 
 ## Recommendation Match Surfaces
