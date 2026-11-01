@@ -26,7 +26,7 @@ this file no longer repeats them.
 - [ ] **Two deliberate deviations from `docs/frontend-polish-spec.md`**, both recorded in
   `docs/plans/frontend-polish-motion-loading.md`: the desktop sidebar still transitions `width`
   (a discrete toggle, not a loop or scroll), and the card's mono badges/dates stay under 14px on
-  phones because `docs/design-system.md` pins the card row rhythm. Revisit if either starts to
+  phones because growing them would crowd the card's chip row. Revisit if either starts to
   cost frames or readability.
 - [ ] **Core Web Vitals have not been measured.** CLS/INP/LCP are argued structurally (reserved
   skeleton boxes, compositor-only animations, no unthrottled listeners) but never profiled on a
@@ -48,10 +48,8 @@ this file no longer repeats them.
   fixed taxonomy, a ROCm-vs-Vulkan speed check, and real user labels (saved/applied jobs) as an
   evaluation set.
 
-- [ ] **Job card redesign from the lab** — the user is choosing a layout in the Job Card Lab
-  (`/labs/sample`); build the exported pick into both card copies in `index.html` (New Jobs +
-  Saved), drop the `content-visibility` paint containment that clips tooltips, and retire or keep
-  the lab. See `docs/plans/job-card-lab.md`.
+- [ ] **Keep or retire the Job Card Lab** (`/labs/sample`) now that its pick has shipped. Its
+  "Current" layout still shows the pre-redesign card. See `docs/plans/job-card-lab.md`.
 
 ### Housekeeping
 
@@ -117,6 +115,7 @@ linked plan for the details.
 | Recommendation | Decision model (d3-mini via llama.cpp `/v1/systemone`) as the default fit engine — app-managed server, LLM switch + fallback, `fit_source`, Options → Decision Model | `decision-models.md` |
 | UI | Favorite companies — detail-header star, accent outline on that company's cards; header reworked to star + company row above the title | `favorite-companies.md` |
 | UI | Job card redesign — row layout, industry pills, icon action row | `job-card-redesign.md`, `job-card-rows-and-shared-enrichment.md` |
+| UI | Job Card Lab (`/labs/sample`) and the Header band card it picked — short location / pay chips, 3×2 action grid, no Generate on the card, unclipped tips | `job-card-lab.md` |
 | UI | Saved lane + saved jobs exempt from auto-hide | `save-jobs.md`, `saved-jobs-not-auto-hidden.md` |
 | UI | Tracker: search, a distinct Rejected column, slim cards, durable pipeline dates | `tracker-search-rejected.md`, `tracker-cards-and-pipeline-dates.md` |
 | UI | Per-page search + Saved sort (Newest ∣ Match) | `jobs-search-and-saved-sort.md` |

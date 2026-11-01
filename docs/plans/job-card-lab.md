@@ -1,7 +1,7 @@
 # Job Card Lab (`/labs/sample`)
 
-**Status:** lab shipped; the user picked Header band (2026-11-01). The lab now carries that pick
-as the "Your pick" preset, waiting on their sign-off before `index.html` changes.
+**Status:** shipped. The user picked Header band and signed off on the "Your pick" preset
+(2026-11-01); it is now the New Jobs / Saved card in `index.html`.
 
 ## Why
 
@@ -77,9 +77,28 @@ What the lab added in response, all selectable knobs:
 `tests/frontend/test_labs_sample.py` runs both formatters under `node` (skipped without it)
 against real board strings.
 
-## Next
+## Built into the app (2026-11-01)
 
-Once the user signs off on "Your pick": rebuild both card copies in `index.html` (and
-`skeletonJobCard`) to match it, move `fmtLocation`/`fmtPay` into the Component (and the detail
-panel's meta), remove `content-visibility:auto` from `cardStyle` (or move tips
-to a floating layer), update `docs/design-system.md`, and decide whether the lab stays.
+- **Formatters moved** to `utils/frontend/static/js/card-format.js` (`window.MagCardFormat`),
+  which both `index.html` and the lab load, so there is one copy. It also exports for node, and
+  `tests/frontend/test_card_format.py` runs it against real board strings.
+- **Card:** both `<article>` copies in `index.html` were replaced with the Header band markup,
+  driven by new `decorate()` fields (`bandStyle`, `locShort`/`locTip`, `payShort`/`payExtra`/
+  `payTip`/`payChip`, `tagRemote`/`tagPartTime`, `descStyle`/`onToggleDesc` with
+  `state.descOpen`, and `gridBtn`/`gridSaveBtn`/`gridHideBtn`/`gridGoBtn`). `skeletonJobCard()`
+  traces the new layout.
+- **Generate is off the card.** `openApply` and Application Mode are unchanged and reachable from
+  the detail panel.
+- **Tooltips:** `content-visibility:auto` is gone from `cardStyle`. The hover is a glow (no
+  transform). Empty `data-tip` renders nothing, `data-tip-align` anchors edge controls, and chip
+  tips wrap at 280px.
+- **Deviation from the lab:** the Save on state keeps the app's `--accent2` (the lab used
+  `--accent`), so the favorite outline and Save never share a color (`docs/design-system.md`).
+- `plain()` now unescapes markdown escapes (`self\-improving` → `self-improving`), as the lab did.
+- dc-runtime does not expand a `style` that mixes several `{{ }}` bindings, so composite styles
+  (`payChip`, `tagChip`) are built as one string in `decorate()`.
+
+## Open
+
+Keep or retire the lab (it still renders the old card as "Current"); tracked in
+`docs/checklist.md`.
