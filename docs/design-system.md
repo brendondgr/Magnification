@@ -72,8 +72,10 @@ in three parts:
   (`--border` when there is none), separated by a 1px rule.
 - **Body** — title, company + relative date, a wrapping chip row, and the description.
   **Nothing is truncated**: the title is never clamped and every row wraps with
-  `overflow-wrap:anywhere`. Only the description clamps (2 lines), and **Show more** expands it in
-  place.
+  `overflow-wrap:anywhere`. Only the description clamps: **3 lines**, or as many whole lines as
+  fit when a taller card in the same row stretches the card (the box takes the leftover height, the
+  text is absolutely placed so it never sizes the card, and `fitDescs()` sets the clamp). The full
+  text is in the detail panel; there is no expand toggle.
 - **Chips** keep one short form of each value. Location is **"City, ST"** (US country dropped,
   state names abbreviated, metro/county parts dropped; non-US keeps its country; anything starting
   "Remote" reads "Remote"). Pay is **one symbol, thousands as `k`, one period** — `$145k–210k/yr`,
