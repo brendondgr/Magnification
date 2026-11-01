@@ -48,6 +48,11 @@ this file no longer repeats them.
   fixed taxonomy, a ROCm-vs-Vulkan speed check, and real user labels (saved/applied jobs) as an
   evaluation set.
 
+- [ ] **Job card redesign from the lab** — the user is choosing a layout in the Job Card Lab
+  (`/labs/sample`); build the exported pick into both card copies in `index.html` (New Jobs +
+  Saved), drop the `content-visibility` paint containment that clips tooltips, and retire or keep
+  the lab. See `docs/plans/job-card-lab.md`.
+
 ### Housekeeping
 
 - [ ] **Two tests are not offline.** `tests/test_config_loading.py` hits real job boards and

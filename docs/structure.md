@@ -63,6 +63,7 @@ Magnification/
 │   │   └── scheduler/          # LLM-gated daily search runner + CLI (llm_health, daily_runner, __main__)
 │   ├── frontend/
 │   │   ├── templates/          # index.html — single dc-runtime design export (no Jinja partials)
+│   │   │   └── labs/sample.html # Job Card Lab — read-only design sandbox served at /labs/sample
 │   │   └── static/             # js/dc-runtime.js (vendored React runtime), img/ (brand mark + favicons)
 │   └── LocalLLM/               # Local LLM management library (cli, core, server, utils)
 │
@@ -108,7 +109,7 @@ Magnification/
 | `utils/backend/workspaces/` | Separate, switchable searches. `registry.py` (`config/workspaces.json`: list, active, name, daily search, order; trash instead of delete), `paths.py` (each workspace's database, `jobs_config.json`, guidance, PDF cache and daily stamp; the legacy `internships` workspace keeps today's paths), `context.py` (current workspace, `use_workspace`, thread pinning, busy tasks), `service.py` (create-from-another, summaries, safe trash). See `docs/plans/workspaces-multi-profile.md`. |
 | `utils/backend/scheduler/` | LLM-gated, once-per-day job-search runner + CLI invoked by the systemd units; runs every workspace whose daily search is on, in order. |
 | `deploy/systemd/` | Systemd **user** units + installer for the web app on boot and the automated daily search (see `deploy/systemd/README.md`). |
-| `utils/frontend/` | The single served page (`templates/index.html`) and its static assets (`static/js/dc-runtime.js`, `static/img/`). No build step, no partials. |
+| `utils/frontend/` | The served app page (`templates/index.html`) and its static assets (`static/js/dc-runtime.js`, `static/img/`). No build step, no partials. `templates/labs/` holds standalone design sandboxes (`sample.html`, the Job Card Lab) that are not part of the app. |
 | `images/` | Source brand assets plus README media. `images/magnify.svg` is the canonical logo; the copy served to the browser lives at `utils/frontend/static/img/magnify.svg`. `FullBodyScreenshot.png` / `InProgressJobSearch.png` are the README screenshots, and `FullAppOverview-web.webm` / `.mp4` are the compressed walkthrough (1280×660, 24 fps — re-encode any new capture the same way; the full-size master stays out of git via `.gitignore`). |
 | `utils/LocalLLM/` | Self-contained local-LLM management library. |
 | `tests/` | Lightweight, area-grouped tests. |
