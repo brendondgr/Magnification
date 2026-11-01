@@ -47,32 +47,26 @@
   .top h1{margin:0;font:600 17px/1.2 'Space Grotesk',sans-serif;letter-spacing:-.01em}
   .top .crumb{font:500 12px/1 var(--font-mono);color:#8CA0B3}
   .top .crumb a{color:#F4A226;text-decoration:none}
-  .top .note{font:400 12px/1.3 var(--font-body);color:#8CA0B3}
-  .top .sp{flex:1}
+  .top .note{font:400 12px/1.3 var(--font-body);color:#8CA0B3} .top .sp{flex:1}
   .tbtn{height:36px;padding:0 14px;border-radius:var(--r-sm);border:1px solid #35506A;background:transparent;color:#F7F6F5;font:600 13px/1 var(--font-body);cursor:pointer}
-  .tbtn.primary{background:#F4A226;color:#132433;border-color:#F4A226}
-  .tbtn.panel-toggle{display:none}
+  .tbtn.primary{background:#F4A226;color:#132433;border-color:#F4A226} .tbtn.panel-toggle{display:none}
   .shell{display:grid;grid-template-columns:310px minmax(0,1fr);min-height:calc(100vh - 57px)}
   .panel{position:sticky;top:57px;align-self:start;max-height:calc(100vh - 57px);overflow:auto;padding:14px 14px 40px;background:var(--surface);border-right:1px solid var(--border)}
   .grp{border-bottom:1px solid var(--border);padding:10px 0 14px}
   .grp h2{margin:0 0 10px;font:700 11px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-  .ctl{margin:0 0 12px}
-  .ctl > .lbl{display:flex;justify-content:space-between;gap:8px;font:600 12px/1.3 var(--font-body);margin-bottom:6px}
+  .ctl{margin:0 0 12px} .ctl > .lbl{display:flex;justify-content:space-between;gap:8px;font:600 12px/1.3 var(--font-body);margin-bottom:6px}
   .ctl > .lbl output{font:500 11px/1.3 var(--font-mono);color:var(--muted)}
   .ctl .hint{font:400 11px/1.4 var(--font-body);color:var(--muted);margin-top:4px}
   .seg{display:flex;flex-wrap:wrap;gap:4px}
   .seg button{flex:1 1 auto;min-height:30px;padding:4px 9px;border:1px solid var(--border2);border-radius:7px;background:transparent;font:500 12px/1.2 var(--font-body);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft)}
-  .seg button:hover{background:var(--surface2)}
-  .seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+  .seg button:hover{background:var(--surface2)} .seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
   .chk{display:flex;align-items:center;gap:8px;font:500 13px/1.3 var(--font-body);margin:0 0 7px;cursor:pointer}
-  .chk input{width:16px;height:16px;accent-color:var(--accent);margin:0}
-  .fields{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  .chk input{width:16px;height:16px;accent-color:var(--accent);margin:0} .fields{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
   input[type=range]{width:100%;accent-color:var(--accent)}
   textarea.notes{width:100%;min-height:90px;resize:vertical;padding:8px 10px;border:1px solid var(--border2);border-radius:var(--r-sm);background:var(--surface2);color:var(--text);font:400 13px/1.45 var(--font-body)}
   .presets{display:flex;flex-wrap:wrap;gap:6px}
   .presets button{padding:6px 10px;border:1px solid var(--border2);border-radius:99px;background:var(--surface2);font:600 12px/1 var(--font-body);cursor:pointer}
-  .stage-wrap{padding:22px 22px 80px;min-width:0}
-  .stage{max-width:var(--frame);margin:0 auto}
+  .stage-wrap{padding:22px 22px 80px;min-width:0} .stage{max-width:var(--frame);margin:0 auto}
   .stage.framed{outline:1px dashed var(--border2);outline-offset:8px}
   .stage-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 16px}
   .stage-head h2{margin:0;font:600 24px/1.1 var(--font-head);letter-spacing:-.01em}
@@ -83,19 +77,16 @@
 
   /* ---------- shared card primitives ---------- */
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--min-col),100%),1fr));gap:16px;align-items:stretch}
-  .grid.top-align{align-items:start}
-  .grid.is-list{grid-template-columns:1fr;gap:10px}
+  .grid.top-align{align-items:start} .grid.is-list{grid-template-columns:1fr;gap:10px}
   .card{position:relative;display:flex;flex-direction:column;gap:var(--gap);padding:var(--pad);background:var(--card);border-radius:var(--radius);container-type:inline-size;min-width:0;
     transition:transform var(--dur-fast) var(--ease-soft),box-shadow var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft)}
   .edge-border .card{border:1px solid var(--border)}
   .edge-shadow .card{border:1px solid transparent;box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 18px -10px rgba(0,0,0,.25)}
   .edge-flat .card{border:1px solid transparent;background:var(--surface)}
-  .card.fav{border-color:var(--accent)!important}
-  .card.contain{content-visibility:auto;contain-intrinsic-size:auto 420px}
+  .card.fav{border-color:var(--accent)!important} .card.contain{content-visibility:auto;contain-intrinsic-size:auto 420px}
   .hover-lift .card:hover{transform:translateY(-2px);box-shadow:var(--shadow);z-index:2}
   .hover-glow .card:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent),var(--shadow);z-index:2}
-  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-  .sp{flex:1}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0} .sp{flex:1}
   .site{font:600 10px/1 var(--font-mono);letter-spacing:.04em;color:#fff;padding:5px 8px;border-radius:6px;white-space:nowrap}
   .ind{display:inline-flex;align-items:center;gap:5px;font:600 11px/1 var(--font-mono);letter-spacing:.02em;color:var(--ic);background:color-mix(in srgb,var(--ic) 12%,transparent);border:1px solid var(--ic);padding:4px 8px;border-radius:7px;white-space:nowrap}
   .ind i{width:7px;height:7px;border-radius:99px;background:var(--ic0)}
@@ -105,50 +96,52 @@
   .co .date{font:400 11px/1.35 var(--font-mono)}
   .meta-chips{display:flex;flex-wrap:wrap;gap:6px}
   .chip{display:inline-flex;align-items:flex-start;gap:5px;max-width:100%;font:500 12px/1.35 var(--font-mono);color:var(--muted);padding:5px 8px;background:var(--bg);border:1px solid var(--border);border-radius:7px;overflow-wrap:anywhere}
-  .chip svg{flex:0 0 auto;margin-top:2px}
-  .chip.pay{color:var(--ok);font-weight:600}
-  .chip.pay.none,.kv dd.none{color:var(--muted);font-weight:500}
-  .chip.tag{color:var(--accent-text);font-weight:600}
+  .chip svg{flex:0 0 auto;margin-top:2px} .chip.pay{color:var(--ok);font-weight:600}
+  .chip.pay.none,.kv dd.none{color:var(--muted);font-weight:500} .chip.tag{color:var(--accent-text);font-weight:600}
+  .plus{margin-left:3px;font-weight:700;opacity:.8} [data-tip]:not(button){cursor:help}
   .meta-inline{font:500 12px/1.5 var(--font-mono);color:var(--muted);overflow-wrap:anywhere}
-  .meta-inline .pay{color:var(--ok);font-weight:600}
-  .meta-inline .tag{color:var(--accent-text);font-weight:600}
+  .meta-inline .pay{color:var(--ok);font-weight:600} .meta-inline .tag{color:var(--accent-text);font-weight:600}
   .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font:400 12px/1.4 var(--font-body)}
   .kv dt{color:var(--muted);font:600 10px/1.8 var(--font-mono);text-transform:uppercase;letter-spacing:.06em}
-  .kv dd{margin:0;overflow-wrap:anywhere}
-  .kv dd.pay{color:var(--ok);font-weight:600}
+  .kv dd{margin:0;overflow-wrap:anywhere} .kv dd.pay{color:var(--ok);font-weight:600}
   .desc{margin:0;font:400 13px/1.6 var(--font-body);color:var(--muted);overflow-wrap:anywhere}
   .clamp-d{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--desc-lines);overflow:hidden}
   .more{align-self:flex-start;margin-top:-6px;padding:2px 0;border:none;background:none;color:var(--accent-text);font:600 12px/1.4 var(--font-body);cursor:pointer}
   .more[hidden]{display:none}
   .match-badge{font:700 11px/1 var(--font-mono);color:var(--mc);background:var(--bg);border:1px solid var(--mc);padding:5px 8px;border-radius:7px;white-space:nowrap}
   .ring{position:relative;display:inline-grid;place-items:center;flex:0 0 auto}
-  .ring svg{display:block;transform:rotate(-90deg)}
-  .ring b{position:absolute;font:700 11px/1 var(--font-mono);color:var(--mc)}
-  .ring.lg b{font-size:17px}
+  .ring svg{display:block;transform:rotate(-90deg)} .ring b{position:absolute;font:700 11px/1 var(--font-mono);color:var(--mc)} .ring.lg b{font-size:17px}
   .ring.lg small{position:absolute;top:62%;font:500 9px/1 var(--font-mono);color:var(--muted);letter-spacing:.06em}
   .mbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font:700 11px/1 var(--font-mono);color:var(--mc)}
   .mbar span{height:5px;border-radius:99px;background:var(--border);overflow:hidden}
   .mbar span i{display:block;height:100%;width:var(--pct);background:var(--mc);border-radius:inherit}
-  .foot{display:flex;flex-direction:column;gap:8px;margin-top:auto}
-  .grid.top-align .foot{margin-top:4px}
+  .foot{display:flex;flex-direction:column;gap:8px;margin-top:auto} .grid.top-align .foot{margin-top:4px}
   .prim{display:flex;gap:8px;flex-wrap:wrap}
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 14px;border-radius:var(--r-sm);font:600 13px/1 var(--font-body);cursor:pointer;white-space:nowrap;
     transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),filter var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)}
-  .btn:active{transform:scale(.97)}
+  .btn:active{transform:scale(.97)} .btn.go:hover{filter:brightness(1.06)}
   .btn.go{flex:1 1 120px;background:var(--accent);color:var(--accent-ink);border:none}
-  .btn.go:hover{filter:brightness(1.06)}
   .btn.ghost{flex:1 1 120px;background:transparent;border:1px solid var(--border2)}
   .btn.ghost:hover,.btn-sec:hover,.btn-ic:hover{background:var(--surface2);border-color:var(--accent)}
   .sec{display:flex;flex-wrap:wrap;gap:6px}
   .btn-sec{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1 1 auto;min-height:32px;padding:0 10px;border:1px solid var(--border2);border-radius:var(--r-sm);background:transparent;color:var(--muted);font:600 12px/1 var(--font-body);cursor:pointer;white-space:nowrap;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),color var(--dur-fast) var(--ease-soft)}
+  .sec-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .sec-grid .btn-sec{min-height:36px;padding:0 8px;gap:6px}
+  .sec-grid .btn-sec svg{flex:0 0 auto} .sec-grid .ls{display:none}
+  .sec-grid .btn-sec.go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)} .sec-grid .btn-sec.go:hover{filter:brightness(1.06)}
+  .sec-grid.tiles .btn-sec{flex-direction:column;gap:4px;min-height:52px;padding:6px 4px;white-space:normal;text-align:center;line-height:1.15;font-size:11px}
+  /* Row-style cells are too narrow for the long labels below ~400px: swap to the short form
+     (the full label stays in the tip and the accessible name). */
+  @container (max-width:400px){
+    .sec-grid:not(.tiles) .lf:has(+ .ls){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .sec-grid:not(.tiles) .ls{display:inline}
+  }
   .btn-ic{display:inline-flex;align-items:center;justify-content:center;flex:1 1 34px;min-width:34px;height:34px;padding:0;border:1px solid var(--border2);border-radius:var(--r-sm);background:transparent;color:var(--muted);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),color var(--dur-fast) var(--ease-soft)}
   .btn-ic.solo{flex:0 0 auto;width:38px;height:38px}
   .btn-ic.on,.btn-sec.on{color:var(--accent-text);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
   .btn-ic.danger:hover,.btn-sec.danger:hover{color:var(--danger);border-color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
   .star{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:none;border-radius:99px;background:transparent;color:var(--muted);cursor:pointer}
-  .star:hover{background:var(--surface2);color:var(--accent-text)}
-  .star.on{color:var(--accent)}
-  .star.on svg{fill:currentColor}
+  .star:hover{background:var(--surface2);color:var(--accent-text)} .star.on{color:var(--accent)} .star.on svg{fill:currentColor}
   /* secondary actions revealed on hover/focus; always shown where hover isn't real */
   @media (hover:hover) and (pointer:fine){
     .sec-hover{opacity:0;transform:translateY(3px);transition:opacity var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)}
@@ -159,8 +152,7 @@
   /* ---------- menu popover (top layer, so the card never clips it) ---------- */
   .menu{position:fixed;inset:auto;margin:0;padding:6px;min-width:200px;border:1px solid var(--border2);border-radius:10px;background:var(--surface2);color:var(--text);box-shadow:var(--shadow)}
   .menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:none;border-radius:7px;background:transparent;font:500 13px/1 var(--font-body);cursor:pointer;text-align:left}
-  .menu button:hover,.menu button:focus-visible{background:var(--bg)}
-  .menu button.danger{color:var(--danger)}
+  .menu button:hover,.menu button:focus-visible{background:var(--bg)} .menu button.danger{color:var(--danger)}
   .menu hr{border:none;border-top:1px solid var(--border);margin:4px 2px}
 
   /* ---------- tooltips: floating (body-level, clamped to the viewport) or CSS (as today) ---------- */
@@ -174,8 +166,8 @@
   .v-current{gap:0;padding:18px}
   .v-current .title{margin-top:11px;font-size:16px;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
   .v-current .r3{display:flex;align-items:center;gap:10px;margin-top:7px;flex-wrap:nowrap}
-  .v-current .r3 .who{flex:1;min-width:0;display:flex;align-items:baseline;gap:5px;font:400 13px/1.3 var(--font-body);color:var(--muted)}
   .v-current .ell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .v-current .r3 .who{flex:1;min-width:0;display:flex;align-items:baseline;gap:5px;font:400 13px/1.3 var(--font-body);color:var(--muted)}
   .v-current .r4{display:flex;align-items:center;gap:8px;margin:13px 0}
   .v-current .r4 .chip{flex:1;min-width:0;align-items:center;flex-wrap:nowrap}
   .v-current .r4 .chip.pay{flex:0 0 auto;white-space:nowrap}
@@ -191,7 +183,6 @@
   .v-banded .band{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px var(--pad);background:color-mix(in srgb,var(--ic0,var(--border)) 11%,var(--card));border-bottom:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0}
   .v-banded .body{display:flex;flex-direction:column;gap:var(--gap);padding:var(--pad) var(--pad) 0}
   .v-banded .foot{padding:var(--pad);border-top:1px solid var(--border);margin-top:auto}
-  .v-banded .body + .foot{margin-top:auto}
   .v-banded .bodywrap{display:flex;flex-direction:column;flex:1;gap:var(--gap);padding-bottom:var(--pad)}
 
   /* ---------- variant: score rail ---------- */
@@ -294,13 +285,14 @@ const VARIANTS = [
 ];
 const DEFAULTS = {
   variant:'stacked', compare:false, theme:'arctic', density:'comfortable', minCol:340, frame:1600, equal:true,
-  titleLines:0, descLines:3, descExpand:true, meta:'chips', match:'ring', dateFmt:'relative',
-  primary:'full', actions:'labels', tipEngine:'floating',
+  titleLines:0, descLines:3, descExpand:true, meta:'chips', match:'ring', dateFmt:'relative', locFmt:'short', payFmt:'compact',
+  primary:'full', actions:'labels', gridStyle:'row', tipEngine:'floating',
   show:{site:true, industry:true, company:true, date:true, location:true, tags:true, pay:true, match:true, desc:true, star:true},
   edge:'border', radius:12, hover:'lift', contain:false,
   data:'mix', count:12, sort:'match', notes:''
 };
 const PRESETS = {
+  'Your pick':{variant:'banded', titleLines:0, descLines:2, meta:'chips', match:'badge', locFmt:'short', payFmt:'compact', primary:'none', actions:'grid', gridStyle:'row', edge:'flat', hover:'glow'},
   'Today':{variant:'current'},
   'Readable stack':{variant:'stacked', titleLines:0, descLines:3, meta:'chips', match:'ring', actions:'labels', primary:'full'},
   'Dashboard band':{variant:'banded', titleLines:0, descLines:2, meta:'table', match:'badge', actions:'icons', primary:'full'},
@@ -322,12 +314,15 @@ const CONTROLS = [
     {key:'descLines', type:'seg', label:'Description lines', options:[[0,'Hide'],[2,'2'],[3,'3'],[4,'4'],[6,'6'],[99,'All']]},
     {key:'descExpand', type:'check', label:'“More” expands the description in place'},
     {key:'meta', type:'seg', label:'Location / pay / type', options:[['chips','Chips'],['inline','Inline'],['table','Table']]},
+    {key:'locFmt', type:'seg', label:'Location', options:[['short','City, ST'],['city','City'],['full','As listed']], hint:'Hover a shortened location to see it as listed.'},
+    {key:'payFmt', type:'seg', label:'Pay', options:[['compact','$145k–210k/yr'],['full','As listed']], hint:'“+” marks bonus / equity / OTE; hover for the listed text.'},
     {key:'match', type:'seg', label:'Match score', options:[['badge','Badge'],['ring','Ring'],['bar','Bar'],['none','Hide']]},
     {key:'dateFmt', type:'seg', label:'Found date', options:[['relative','8d ago'],['short','Oct 24'],['iso','2026-10-24']]},
   ]},
   {group:'Actions', items:[
     {key:'primary', type:'seg', label:'Generate / Applied', options:[['full','Two buttons'],['compact','Button + icon'],['none','Hide']]},
-    {key:'actions', type:'seg', label:'Other actions', options:[['labels','Labeled'],['icons','Icons'],['hover','On hover'],['menu','⋯ menu']]},
+    {key:'actions', type:'seg', label:'Other actions', options:[['grid','3×2 grid'],['labels','Labeled'],['icons','Icons'],['hover','On hover'],['menu','⋯ menu']], hint:'The 3×2 grid replaces Generate and folds Applied in.'},
+    {key:'gridStyle', type:'seg', label:'Grid buttons', options:[['row','Icon + label'],['tile','Icon over label']]},
     {key:'tipEngine', type:'seg', label:'Icon tooltips', options:[['floating','Floating'],['css','CSS (today)']], hint:'Floating tips sit above the page, so neighbouring cards and the card edge can’t cover them.'},
   ]},
   {group:'Fields', items:[{type:'fields'}]},
@@ -393,6 +388,47 @@ function payLabel(raw){
   return s;
 }
 function plain(t){ return (t || '').replace(/\\([^\w\s])/g, '$1').replace(/[#*]/g, '').replace(/^- /gm, '').replace(/\s+/g, ' ').trim(); }
+// Location: "City, ST" (US country dropped, state names abbreviated, middle parts like a
+// metro area dropped); non-US keeps its country. The listed string stays in the hover tip.
+const STATES = {alabama:'AL',alaska:'AK',arizona:'AZ',arkansas:'AR',california:'CA',colorado:'CO',connecticut:'CT',delaware:'DE','district of columbia':'DC',florida:'FL',georgia:'GA',hawaii:'HI',idaho:'ID',illinois:'IL',indiana:'IN',iowa:'IA',kansas:'KS',kentucky:'KY',louisiana:'LA',maine:'ME',maryland:'MD',massachusetts:'MA',michigan:'MI',minnesota:'MN',mississippi:'MS',missouri:'MO',montana:'MT',nebraska:'NE',nevada:'NV','new hampshire':'NH','new jersey':'NJ','new mexico':'NM','new york':'NY','north carolina':'NC','north dakota':'ND',ohio:'OH',oklahoma:'OK',oregon:'OR',pennsylvania:'PA','rhode island':'RI','south carolina':'SC','south dakota':'SD',tennessee:'TN',texas:'TX',utah:'UT',vermont:'VT',virginia:'VA',washington:'WA','west virginia':'WV',wisconsin:'WI',wyoming:'WY'};
+const STATE_CODES = new Set(Object.values(STATES));
+const IS_US = /^(us|usa|u\.s\.a?\.?|united states( of america)?)$/i;
+const stateOf = p => STATE_CODES.has(p.toUpperCase()) && p.length === 2 ? p.toUpperCase() : STATES[p.toLowerCase()] || '';
+function fmtLocation(raw, mode){
+  const s = (raw || '').trim();
+  if (!s || mode === 'full') return s;
+  const parts = s.split(/\s*,\s*/).filter(Boolean);
+  if (/^remote\b/i.test(parts[0])) return 'Remote';
+  let country = '';
+  if (IS_US.test(parts[parts.length - 1])) parts.pop();
+  else if (parts.length > 1 && !stateOf(parts[parts.length - 1])) country = parts.pop();
+  if (!parts.length) return country || 'United States';
+  const city = parts[0];
+  if (mode === 'city' || parts.length === 1) return city + (country && mode !== 'city' ? ', ' + country : '');
+  const st = parts.slice(1).reverse().map(stateOf).find(Boolean);
+  return city + (st ? ', ' + st : '') + (country ? ', ' + country : '');
+}
+// Pay: one currency symbol, thousands as k, one period suffix ("$145k–210k/yr", "$20–40/hr").
+// Bonus/equity/OTE text is dropped from the chip and flagged with "+"; the listed string stays
+// in the hover tip. Anything without a number is returned untouched.
+const CURRENCY = {USD:'$',CAD:'C$',AUD:'A$',GBP:'£',EUR:'€',INR:'₹',JPY:'¥'};
+function fmtPay(raw, mode){
+  if (mode === 'full' || raw === NO_PAY) return {text:raw, extra:false};
+  // The first listed figure wins: cut at "+ bonus", "plus", ";", " / " or ", " (zones, levels, cities).
+  const main = raw.split(/\s\+\s|\s+plus\s+|;|\s\/\s|,\s/i)[0];
+  const nums = [...main.matchAll(/(\d[\d,]*(?:\.\d+)?)(\s*[kK]\b)?(\s*%)?/g)].filter(m => !m[3])
+    .map(m => parseFloat(m[1].replace(/,/g, '')) * (m[2] ? 1000 : 1)).filter(n => n > 0);
+  if (!nums.length) return {text:raw, extra:false};
+  const code = (raw.match(/\b(USD|CAD|AUD|GBP|EUR|INR|JPY)(?![A-Za-z])/) || [])[1];
+  const cur = code ? CURRENCY[code] : ((raw.match(/[$£€₹¥]/) || [])[0] || '$');
+  const lo = nums[0], hi = nums.length > 1 && nums[1] > lo ? nums[1] : lo;
+  const period = t => /hour|hourly|\/\s*hr\b|\bhr\b/i.test(t) ? '/hr' : /year|yearly|annual|\/\s*yr\b|\byr\b/i.test(t) ? '/yr'
+    : /month/i.test(t) ? '/mo' : /week/i.test(t) ? '/wk' : /\bday\b|daily/i.test(t) ? '/day' : '';
+  // A one-off amount ("$15k relocation bonus") gets no period rather than a guessed one.
+  const per = period(main) || (/bonus|stipend|relocation/i.test(main) ? '' : period(raw) || (hi >= 1000 ? '/yr' : '/hr'));
+  const f = n => n >= 1000 ? (n / 1000 >= 10 ? Math.round(n / 1000) : +(n / 1000).toFixed(1)) + 'k' : String(+n.toFixed(2));
+  return {text:cur + f(lo) + (hi !== lo ? '–' + f(hi) : '') + per, extra:/bonus|equity|commission|\bote\b|stock|rsu|sign-?on/i.test(raw)};
+}
 function parseTs(iso){ if (!iso) return NaN; return Date.parse(iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z'); }
 function mapJob(j){
   const a = j.analysis || null;
@@ -452,26 +488,32 @@ function meta(j, mode, opts){
   const tags = S.show.tags ? workTags(j) : [];
   const loc = S.show.location && j.location, pay = S.show.pay && !opts.noPay;
   const none = j.pay === NO_PAY;
+  const where = fmtLocation(j.location, S.locFmt), pp = fmtPay(j.pay, S.payFmt);
+  const locTip = where !== j.location ? ` data-tip="${esc(j.location)}"` : '';
+  const payTip = pp.text !== j.pay ? ` data-tip="${esc(j.pay)}"` : '';
+  const payTxt = esc(pp.text) + (pp.extra ? '<span class="plus" aria-label="plus extras">+</span>' : '');
   if (mode === 'table'){
     const rows = [];
-    if (loc) rows.push(`<dt>Where</dt><dd>${esc(j.location)}</dd>`);
+    if (loc) rows.push(`<dt>Where</dt><dd${locTip}>${esc(where)}</dd>`);
     if (tags.length) rows.push(`<dt>Type</dt><dd>${esc(tags.join(' · '))}</dd>`);
-    if (pay) rows.push(`<dt>Pay</dt><dd class="${none ? 'none' : 'pay'}">${esc(j.pay)}</dd>`);
+    if (pay) rows.push(`<dt>Pay</dt><dd class="${none ? 'none' : 'pay'}"${payTip}>${payTxt}</dd>`);
     return rows.length ? `<dl class="kv">${rows.join('')}</dl>` : '';
   }
   if (mode === 'inline'){
     const bits = [];
-    if (loc) bits.push(esc(j.location));
+    if (loc) bits.push(`<span${locTip}>${esc(where)}</span>`);
     tags.forEach(t => bits.push(`<span class="tag">${esc(t)}</span>`));
-    if (pay) bits.push(`<span class="${none ? '' : 'pay'}">${esc(j.pay)}</span>`);
+    if (pay) bits.push(`<span class="${none ? '' : 'pay'}"${payTip}>${payTxt}</span>`);
     return bits.length ? `<div class="meta-inline">${bits.join(' · ')}</div>` : '';
   }
   const chips = [];
-  if (loc) chips.push(`<span class="chip">${svg('pin', 12)}<span>${esc(j.location)}</span></span>`);
+  if (loc) chips.push(`<span class="chip"${locTip}>${svg('pin', 12)}<span>${esc(where)}</span></span>`);
   tags.forEach(t => chips.push(`<span class="chip tag">${esc(t)}</span>`));
-  if (pay) chips.push(`<span class="chip pay${none ? ' none' : ''}">${svg('pay', 12)}<span>${esc(j.pay)}</span></span>`);
+  if (pay) chips.push(`<span class="chip pay${none ? ' none' : ''}"${payTip}>${svg('pay', 12)}<span>${payTxt}</span></span>`);
   return chips.length ? `<div class="meta-chips">${chips.join('')}</div>` : '';
 }
+// Expanded details show the strings exactly as the board listed them.
+function listed(j){ const keep = [S.locFmt, S.payFmt]; S.locFmt = S.payFmt = 'full'; const h = meta(j, 'table'); [S.locFmt, S.payFmt] = keep; return h; }
 function descBlock(j, forceAll){
   if (!S.show.desc || (!forceAll && !S.descLines) || !j.desc) return '';
   const all = forceAll || S.descLines >= 99 || local.more.has(j.id);
@@ -485,13 +527,13 @@ function secondaryList(j){
     {act:'details', icon:'info', label:'Details'},
     {act:'save', icon:'save', label:saved ? 'Saved' : 'Save', on:saved},
     {act:'hide', icon:'hide', label:'Hide'},
-    {act:'block', icon:'block', label:'Block company', danger:true},
-    {act:'link', icon:'link', label:'Open posting'},
+    {act:'block', icon:'block', label:'Block company', short:'Block', danger:true},
+    {act:'link', icon:'link', label:'Open posting', short:'Posting'},
   ];
 }
 function primary(j, mode){
   mode = mode || S.primary;
-  if (mode === 'none') return '';
+  if (mode === 'none' || S.actions === 'grid') return '';
   const gen = `<button class="btn go" data-act="generate" data-id="${j.id}">${svg('send', 13, 2.2)}Generate</button>`;
   if (mode === 'compact') return `<div class="prim">${gen}<button class="btn-ic solo" data-act="applied" data-id="${j.id}" data-tip="Mark as applied" aria-label="Mark as applied">${svg('check', 15, 2.6)}</button></div>`;
   return `<div class="prim">${gen}<button class="btn ghost" data-act="applied" data-id="${j.id}">${svg('check', 13, 2.6)}Applied</button></div>`;
@@ -503,6 +545,11 @@ function secondary(j, mode){
     const pid = 'm' + String(j.id).replace('-', 'n') + '_' + (secondary._n = (secondary._n || 0) + 1);
     const items = list.map((a, i) => (i === 3 ? '<hr>' : '') + `<button class="${a.danger ? 'danger' : ''}" data-act="${a.act}" data-id="${j.id}">${svg(a.icon, 15)}${esc(a.label)}</button>`).join('');
     return `<button class="btn-ic solo" popovertarget="${pid}" data-tip="More actions" aria-label="More actions for ${esc(j.title)}">${svg('more', 17)}</button><div class="menu" popover id="${pid}" role="menu">${items}</div>`;
+  }
+  if (mode === 'grid'){
+    // Generate is gone; Applied joins the grid as its one filled button (bottom-right).
+    const all = list.concat({act:'applied', icon:'check', label:'Applied', go:true});
+    return `<div class="sec-grid${S.gridStyle === 'tile' ? ' tiles' : ''}">${all.map(a => `<button class="btn-sec${a.on ? ' on' : ''}${a.danger ? ' danger' : ''}${a.go ? ' go' : ''}" data-act="${a.act}" data-id="${j.id}"${a.short ? ` data-tip="${esc(a.label)}"` : ''}${a.act === 'applied' ? ' aria-label="Mark as applied"' : ''}${a.act === 'save' ? ` aria-pressed="${!!a.on}"` : ''}>${svg(a.icon, 14, a.act === 'applied' ? 2.6 : 2)}<span class="lf">${esc(a.label)}</span>${a.short ? `<span class="ls" aria-hidden="true">${esc(a.short)}</span>` : ''}</button>`).join('')}</div>`;
   }
   if (mode === 'labels'){
     return `<div class="sec">${list.map(a => `<button class="btn-sec${a.on ? ' on' : ''}${a.danger ? ' danger' : ''}" data-act="${a.act}" data-id="${j.id}"${a.act === 'save' ? ` aria-pressed="${!!a.on}"` : ''}>${svg(a.icon, 13)}${esc(a.label)}</button>`).join('')}</div>`;
@@ -554,7 +601,7 @@ const RENDER = {
   split(j){
     const none = j.pay === NO_PAY;
     return `<article class="${cardClass(j, 'split')}"><div class="si">
-      <div class="rail">${matchEl(j, S.match === 'bar' ? 'ring' : S.match, 'lg')}${S.show.pay ? `<div class="pay${none ? ' none' : ''}">${esc(j.pay)}</div>` : ''}${siteBadge(j)}</div>
+      <div class="rail">${matchEl(j, S.match === 'bar' ? 'ring' : S.match, 'lg')}${S.show.pay ? `<div class="pay${none ? ' none' : ''}">${esc(fmtPay(j.pay, S.payFmt).text)}</div>` : ''}${siteBadge(j)}</div>
       <div class="main"><div class="row">${industryPill(j)}<span class="sp"></span>${starBtn(j)}</div>${titleEl(j)}${companyLine(j)}${meta(j, null, {noPay:true})}${descBlock(j)}</div>
       ${footActions(j)}
     </div></article>`;
@@ -565,7 +612,7 @@ const RENDER = {
       <div class="lscore">${matchEl(j, S.match === 'bar' ? 'ring' : S.match)}</div>
       <div class="lmain"><div class="row" style="gap:6px">${siteBadge(j)}${industryPill(j)}${starBtn(j)}</div>${titleEl(j)}${companyLine(j)}${meta(j, S.meta === 'table' ? 'inline' : S.meta)}</div>
       <div class="lacts">${primary(j)}${secondary(j)}<button class="btn-ic solo expand" data-act="expand" data-id="${j.id}" aria-expanded="${open}" data-tip="${open ? 'Collapse' : 'Expand'}" aria-label="${open ? 'Collapse' : 'Expand'} details">${svg('chev', 16)}</button></div>
-      <div class="ldetail">${meta(j, 'table')}${descBlock(j, true)}</div>
+      <div class="ldetail">${listed(j)}${descBlock(j, true)}</div>
     </div></article>`;
   },
   minimal(j){
@@ -573,7 +620,7 @@ const RENDER = {
     return `<article class="${cardClass(j, 'minimal')}">
       <div class="mhead"><div style="display:flex;flex-direction:column;gap:6px;min-width:0">${titleEl(j)}${companyLine(j)}</div><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${matchEl(j)}${starBtn(j)}</div></div>
       <div class="row" style="gap:6px">${siteBadge(j)}${industryPill(j)}${meta(j, 'inline')}</div>
-      <div class="drawer">${meta(j, 'table')}${descBlock(j, true)}</div>
+      <div class="drawer">${listed(j)}${descBlock(j, true)}</div>
       <div class="foot">${primary(j)}<button class="btn-sec expand" style="flex:0 0 auto;min-height:38px" data-act="expand" data-id="${j.id}" aria-expanded="${open}">${svg('chev', 14)}${open ? 'Less' : 'Details'}</button>${S.actions === 'menu' ? secondary(j) : `<div style="flex-basis:100%">${secondary(j)}</div>`}</div>
     </article>`;
   },
