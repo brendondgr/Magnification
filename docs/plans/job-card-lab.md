@@ -94,6 +94,9 @@ against real board strings.
   tips wrap at 280px.
 - **Deviation from the lab:** the Save on state keeps the app's `--accent2` (the lab used
   `--accent`), so the favorite outline and Save never share a color (`docs/design-system.md`).
+- **Follow-up (user request):** the description became 3 lines minimum, growing to fill the
+  height a taller card in the row leaves (`fitDescs()` sets the clamp), and **Show more** was
+  removed. The full description stays in the detail panel.
 - `plain()` now unescapes markdown escapes (`self\-improving` → `self-improving`), as the lab did.
 - dc-runtime does not expand a `style` that mixes several `{{ }}` bindings, so composite styles
   (`payChip`, `tagChip`) are built as one string in `decorate()`.

@@ -84,10 +84,10 @@ def test_skeleton_utility_is_theme_agnostic_and_sweeps_the_background(html):
 def test_skeleton_card_traces_every_row_of_the_real_card(html):
     """Same band, body, and 3×2 grid as decorate()'s card, with a short final text line."""
     assert "skeletonJobCard(i)" in html
-    for marker in ("band — source badge", "description — two lines", "3×2 action grid"):
+    for marker in ("band — source badge", "description — three lines", "3×2 action grid"):
         assert marker in html
     # last description line is shorter than the rest (§3.2)
-    assert "b('d2','70%','11px'" in html
+    assert "b('d3','70%','11px'" in html and "b('more'" not in html
 
 
 def test_skeleton_containers_are_marked_busy_and_hidden_from_readers(html):

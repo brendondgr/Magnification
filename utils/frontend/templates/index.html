@@ -479,7 +479,7 @@
                   </button>
                 </div>
 
-                <!-- Body — title (never clamped) · company + found · chips · description (2 lines, expands in place) -->
+                <!-- Body — title (never clamped) · company + found · chips · description (3 lines, more when the row is taller) -->
                 <div style="flex:1;display:flex;flex-direction:column;gap:10px;padding:16px 18px 18px">
                   <h3 data-cardtitle="" data-wrap="" style="margin:0;font:600 16px/1.3 var(--font-body);color:var(--text)">{{ job.title }}</h3>
                   <div data-wrap="" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font:500 13px/1.35 var(--font-body);color:var(--muted)">
@@ -500,10 +500,9 @@
                     <span data-tip="{{ job.payTip }}" data-wrap="" style="{{ job.payChip }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto;margin-top:2px"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>{{ job.payShort }}<sc-if value="{{ job.payExtra }}" hint-placeholder-val=""><span aria-label="plus bonus or equity" style="margin-left:3px;font-weight:700;opacity:.8">+</span></sc-if></span>
                   </div>
                   <sc-if value="{{ job.hasDesc }}" hint-placeholder-val="">
-                    <p data-carddesc="" data-wrap="" style="{{ job.descStyle }}">{{ job.shortDesc }}</p>
-                    <sc-if value="{{ job.descLong }}" hint-placeholder-val="">
-                      <button onclick="{{ job.onToggleDesc }}" aria-expanded="{{ job.descOpenStr }}" style="align-self:flex-start;margin-top:-6px;padding:2px 0;border:none;background:none;color:var(--accent-text);font:600 12px/1.4 var(--font-body);cursor:pointer">{{ job.descToggleLabel }}</button>
-                    </sc-if>
+                    <div data-descbox="" style="position:relative;flex:1 1 0;min-height:calc(3 * 1.6 * 13px);overflow:hidden">
+                      <p data-carddesc="" data-wrap="" style="{{ job.descStyle }}">{{ job.shortDesc }}</p>
+                    </div>
                   </sc-if>
                 </div>
 
@@ -612,7 +611,7 @@
                   </button>
                 </div>
 
-                <!-- Body — title (never clamped) · company + found · chips · description (2 lines, expands in place) -->
+                <!-- Body — title (never clamped) · company + found · chips · description (3 lines, more when the row is taller) -->
                 <div style="flex:1;display:flex;flex-direction:column;gap:10px;padding:16px 18px 18px">
                   <h3 data-cardtitle="" data-wrap="" style="margin:0;font:600 16px/1.3 var(--font-body);color:var(--text)">{{ job.title }}</h3>
                   <div data-wrap="" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font:500 13px/1.35 var(--font-body);color:var(--muted)">
@@ -633,10 +632,9 @@
                     <span data-tip="{{ job.payTip }}" data-wrap="" style="{{ job.payChip }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto;margin-top:2px"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>{{ job.payShort }}<sc-if value="{{ job.payExtra }}" hint-placeholder-val=""><span aria-label="plus bonus or equity" style="margin-left:3px;font-weight:700;opacity:.8">+</span></sc-if></span>
                   </div>
                   <sc-if value="{{ job.hasDesc }}" hint-placeholder-val="">
-                    <p data-carddesc="" data-wrap="" style="{{ job.descStyle }}">{{ job.shortDesc }}</p>
-                    <sc-if value="{{ job.descLong }}" hint-placeholder-val="">
-                      <button onclick="{{ job.onToggleDesc }}" aria-expanded="{{ job.descOpenStr }}" style="align-self:flex-start;margin-top:-6px;padding:2px 0;border:none;background:none;color:var(--accent-text);font:600 12px/1.4 var(--font-body);cursor:pointer">{{ job.descToggleLabel }}</button>
-                    </sc-if>
+                    <div data-descbox="" style="position:relative;flex:1 1 0;min-height:calc(3 * 1.6 * 13px);overflow:hidden">
+                      <p data-carddesc="" data-wrap="" style="{{ job.descStyle }}">{{ job.shortDesc }}</p>
+                    </div>
                   </sc-if>
                 </div>
 
@@ -2077,7 +2075,7 @@ class Component extends DCLogic {
     if(!Component.THEMES[savedTheme]) savedTheme=null;
     this.state = {
       theme:savedTheme||'arctic', tab, sidebarOpen:false, searchNew:'', searchSaved:'', searchTracker:'', showIgnored:false, page:0,
-      selectedId:null, descOpen:{}, findOpen:false, findView:'config', toast:'', dragOverCol:null, clearMenuOpen:false,
+      selectedId:null, findOpen:false, findView:'config', toast:'', dragOverCol:null, clearMenuOpen:false,
       sortByMatch:false, savedSortByMatch:false, analyzing:false, filterBusy:false, matchInfoId:null,
       // ---- Filter popup (bulk hide) ----
       // Four ad-hoc criteria OR'd together; fltPreview holds the server's dry-run of the
@@ -2210,7 +2208,27 @@ class Component extends DCLogic {
     else if(name==='analyze') this.closeAnalyze();
     else if(name==='match') this.closeWithExit('match',()=>this.setState({matchInfoId:null}));
   }
+  // Card descriptions fill their box in whole lines: 3 at least, more when a taller card in
+  // the same grid row stretches this one. The clamp is set on the DOM because it depends on
+  // laid-out height; the box's size never depends on the text, so this cannot feed back.
+  fitDescs(){
+    if(typeof ResizeObserver==='undefined') return;
+    if(!this._descRO){
+      this._descSeen=new WeakSet();
+      this._descRO=new ResizeObserver(entries=>{
+        for(const e of entries){
+          const p=e.target.firstElementChild; if(!p) continue;
+          const lh=parseFloat(getComputedStyle(p).lineHeight)||20.8;
+          p.style.webkitLineClamp=String(Math.max(3,Math.floor((e.target.clientHeight+1)/lh)));
+        }
+      });
+    }
+    document.querySelectorAll('[data-descbox]').forEach(el=>{
+      if(!this._descSeen.has(el)){ this._descSeen.add(el); this._descRO.observe(el); }
+    });
+  }
   componentDidUpdate(){
+    this.fitDescs();
     const now=this._overlayOpen();
     if(now===this._ovWas) return;
     this._ovWas=now;
@@ -2233,6 +2251,7 @@ class Component extends DCLogic {
   }
 
   componentDidMount(){
+    this.fitDescs();
     this.loadJobs();
     this.loadFavorites();
     this.loadWorkspaces().then(()=>this._afterWorkspaceSwitch());
@@ -2254,7 +2273,7 @@ class Component extends DCLogic {
       try{ history.replaceState(null,'','#'+Component.ROUTES[this.state.tab]); }catch(_){ }
     }
   }
-  componentWillUnmount(){ clearInterval(this._scr); clearTimeout(this._tt); clearTimeout(this._fltT); clearInterval(this._poll); clearTimeout(this._jobsTimeout); clearTimeout(this._exitT); this._clearGates(); this._clearAppPollers(); if(this._hashHandler) window.removeEventListener('hashchange', this._hashHandler); if(this._keyHandler) window.removeEventListener('keydown', this._keyHandler, true); }
+  componentWillUnmount(){ clearInterval(this._scr); clearTimeout(this._tt); clearTimeout(this._fltT); clearInterval(this._poll); clearTimeout(this._jobsTimeout); clearTimeout(this._exitT); this._clearGates(); this._clearAppPollers(); if(this._hashHandler) window.removeEventListener('hashchange', this._hashHandler); if(this._keyHandler) window.removeEventListener('keydown', this._keyHandler, true); if(this._descRO) this._descRO.disconnect(); }
 
   // Navigate to a top-level view: update the URL hash (source of truth) and the active tab.
   goTab(k){
@@ -3472,7 +3491,7 @@ class Component extends DCLogic {
     const locShort=F?F.fmtLocation(j.location,'short'):j.location;
     const pay=F?F.fmtPay(j.compensation,'compact'):{text:j.compensation,extra:false};
     const chip='display:inline-flex;align-items:flex-start;gap:5px;max-width:100%;font:500 12px/1.35 var(--font-mono);color:var(--muted);padding:5px 8px;background:var(--bg);border:var(--bw) solid var(--border);border-radius:7px';
-    const shortDesc=this.plain(j.description), descOpen=!!(this.state.descOpen||{})[j.id];
+    const shortDesc=this.plain(j.description);
     const gridBase='display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:36px;padding:0 8px;border-radius:var(--r-sm);font:600 12px/1 var(--font-body);white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast) var(--ease-soft),border-color var(--dur-fast) var(--ease-soft),color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft),filter var(--dur-fast) var(--ease-soft);';
     return Object.assign({},j,{
       hasWorkTags:!!workTags, workTags, tagRemote, tagPartTime,
@@ -3484,11 +3503,10 @@ class Component extends DCLogic {
       // Header band, tinted by the industry color (plain border tint when there is none).
       bandStyle:'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 18px;background:color-mix(in srgb,'+(industry?ic0:'var(--border)')+' 11%,var(--card));border-bottom:var(--bw) solid var(--border);border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0',
       starBtn:'display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 auto;padding:0;border:none;border-radius:99px;background:transparent;cursor:pointer;color:'+(fav?'var(--accent)':'var(--muted)')+';transition:background-color var(--dur-fast) var(--ease-soft),color var(--dur-fast) var(--ease-soft),transform var(--dur-fast) var(--ease-soft)',
-      // Description: two lines, expanded in place. Past ~120 characters it reliably overflows.
-      hasDesc:!!shortDesc, descLong:shortDesc.length>120, descOpenStr:String(descOpen),
-      descToggleLabel:descOpen?'Show less':'Show more',
-      descStyle:'margin:0;font:400 13px/1.6 var(--font-body);color:var(--muted)'+(descOpen?'':';display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden'),
-      onToggleDesc:(e)=>{ stop(e); this.setState(st=>({descOpen:Object.assign({},st.descOpen,{[j.id]:!(st.descOpen||{})[j.id]})})); },
+      // Description: three lines, or as many whole lines as its box holds when a taller card
+      // in the row stretches it (fitDescs raises the clamp). Absolute, so it never sizes the card.
+      hasDesc:!!shortDesc,
+      descStyle:'position:absolute;inset:0 0 auto 0;margin:0;font:400 13px/1.6 var(--font-body);color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden',
       // 3×2 action grid. Saved keeps --accent2 and hidden keeps --danger (docs/design-system.md);
       // Applied is the one filled button now that Generate is off the card.
       gridBtn:gridBase+'border:var(--bw) solid var(--border2);background:transparent;color:var(--muted)',
@@ -3575,8 +3593,8 @@ class Component extends DCLogic {
         b('co','52%','14px'),
         // chips — location · pay
         row('chips',[b('loc','46%','28px',{borderRadius:'7px'}), b('pay','34%','28px',{borderRadius:'7px'})],{gap:'6px'}),
-        // description — two lines, then "Show more"
-        b('d1','100%','11px'), b('d2','70%','11px'), b('more','68px','11px')
+        // description — three lines
+        b('d1','100%','11px'), b('d2','100%','11px'), b('d3','70%','11px')
       ]),
       // 3×2 action grid
       R('div',{key:'grid',style:{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:'6px',padding:'14px 18px 18px',borderTop:'var(--bw) solid var(--border)'}},

@@ -247,7 +247,7 @@ def test_index_has_header_band_job_card(client):
     assert "Generate" not in card and "job.onApply" not in card
     for handler in ("onOpen", "onSave", "onIgnore", "onBlock", "onLink", "onMarkApplied"):
         assert f"{{{{ job.{handler} }}}}" in card, handler
-    assert card.count("<button") == 9  # 6 grid + match "?" + star + "Show more"
+    assert card.count("<button") == 8  # 6 grid + match "?" + star
     # The two long labels carry their full text as tip + aria-label for when they shorten.
     for label in ("Block this company", "Open original posting"):
         assert f'data-tip="{label}"' in card and f'aria-label="{label}"' in card
@@ -258,7 +258,7 @@ def test_index_has_header_band_job_card(client):
 
 def test_index_job_card_sections_and_no_truncation(client):
     """Band · body · chips · actions, in order, and nothing on the card is cut off: the title is
-    never clamped, chips wrap, and the description clamps at 2 lines only until "Show more"."""
+    never clamped, chips wrap, and the description shows 3 lines or as many as its box holds."""
     html = client.get("/").get_data(as_text=True)
     card = _job_cards(html)[0]
     markers = ["Band — source", "Body — title (never clamped)", "Chips — short location",
@@ -266,8 +266,11 @@ def test_index_job_card_sections_and_no_truncation(client):
     order = [card.index(m) for m in markers]
     assert order == sorted(order)
     assert "line-clamp" not in card and "text-overflow:ellipsis" not in card
-    assert "-webkit-line-clamp:2" in html and "descOpen" in html
-    assert "{{ job.onToggleDesc }}" in card and "{{ job.descToggleLabel }}" in card
+    # Description: 3-line floor, box grows with the row, fitDescs raises the clamp; no toggle.
+    assert 'data-descbox="" style="position:relative;flex:1 1 0;min-height:calc(3 * 1.6 * 13px)' in card
+    assert "-webkit-line-clamp:3" in html and "position:absolute;inset:0 0 auto 0" in html
+    assert "fitDescs(){" in html and "new ResizeObserver" in html and "this.fitDescs();" in html
+    assert "Show more" not in html and "descOpen" not in html and "onToggleDesc" not in html
     # Short location and pay, with the listed strings in the tips.
     for token in ("job.locShort", "job.locTip", "job.payShort", "job.payTip", "job.payExtra"):
         assert token in card, token

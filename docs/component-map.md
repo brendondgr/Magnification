@@ -54,7 +54,7 @@ Tracker, not both.
 | Band (`bandStyle`, tinted 11% by the industry color) | source pill (`siteBadge`) · industry tag (`industryBadge`/`industryDot`, only when `hasIndustry`) ‖ match % + "?" breakdown (only when `hasMatch`) · favorite star (`onFavorite`, `starBtn`, filled when on) |
 | Body | title (never clamped) · company + relative found date (`ago`, full date in `title`) · chips · description |
 | Chips | short location (`locShort`, listed string in `locTip`) · **Remote** / **Part-time** (`tagRemote`/`tagPartTime`) · compact pay (`payShort` + `+` when `payExtra`, listed string in `payTip`; `payChip` is pay-green, or muted for "Not Specified") |
-| Description | `shortDesc`, clamped to 2 lines until **Show more** (`onToggleDesc`, per-job `state.descOpen`); the toggle shows past ~120 characters (`descLong`) |
+| Description (`data-descbox`) | `shortDesc`, 3 lines at least; when a taller card in the row stretches the card, the box grows and `fitDescs()` (a `ResizeObserver` started in `componentDidMount`/`componentDidUpdate`) raises `-webkit-line-clamp` to the whole lines that fit. No expand toggle |
 | Actions (3×2 grid, `data-cardgrid`) | Details (`onOpen`) · Save (`onSave`, `gridSaveBtn`) · Hide (`onIgnore`, `gridHideBtn`) / Block company (`onBlock`) · Open posting (`onLink`) · **Applied** (`onMarkApplied`, `gridGoBtn`, the one filled button) |
 
 Location and pay go through `window.MagCardFormat` (`static/js/card-format.js`, loaded before the
